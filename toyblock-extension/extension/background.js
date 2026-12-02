@@ -995,13 +995,14 @@ chrome.runtime.onMessage.addListener((msg, sender, send) => {
     case 'nbx-cmt-queue-stop': return run(queueStop('사용자가 멈춤'));
     case 'nbx-cmt-queue-state': return run(getQueue().then(viewOf));
     case 'nbx-cmt-nb-open': return run(openBuddy({ blogId: msg.blogId, nick: msg.nick }, { origin: sender.tab ? sender.tab.id : null, hold: !!msg.hold }));
+    case 'nbx-cmt-nb-press': return sender.tab ? run(pressBuddy(sender, msg)) : false;
     case 'nbx-cmt-nb-hello': return run(buddyHello(sender, msg));
     case 'nbx-cmt-nb-filled': return run(buddyFilled(sender, msg));
     case 'nbx-cmt-nb-step': return run(buddyStep(sender, msg));
-    case 'nbx-cmt-nb-stop': return run(buddyStop(sender));
+    case 'nbx-cmt-nb-stop': return run(buddyStop(sender, msg));
     case 'nbx-cmt-nb-done': {
       const ok = ['mutual', 'follow', 'already', 'fail'].includes(msg.result);
-      return ok && sender.tab ? run(buddyResult(sender.tab.id, msg.result, sender.tab.windowId)) : false;
+      return ok && sender.tab ? run(buddyResult(jobKey(sender, msg), msg.result, msg.layer ? null : sender.tab.windowId)) : false;
     }
     case 'nbx-cmt-queue-posted': return sender.tab ? run(queueOnPosted(sender.tab.id, postKeyOf(msg.blogId, msg.logNo), 900)) : false;
     default: return false;
@@ -1304,6 +1305,43 @@ async function buddyCount(blogId) {
 let buddyQ = Promise.resolve();
 const bq = (fn) => { const p = buddyQ.then(fn, fn); buddyQ = p.catch(() => {}); return p; };
 function openBuddy(it, opts = {}) { return bq(() => openBuddyNow(it, opts)); }
+// 이웃 추가 창 기록의 열쇠: 창(탭)마다 하나, 블로그 화면 안에 뜬 이웃 추가 상자는 'L탭번호'
+const jobKey = (sender, msg) => (msg && msg.layer ? 'L' + sender.tab.id : sender.tab.id);
+
+// ── 블로그의 [이웃추가] 버튼을 눌러 신청하기 ──
+// 댓글 카드의 [등록 + 서로이웃 신청]을 사용자가 누르면, 그 글 화면에 있는 블로그 자체의 [이웃추가] 버튼을 대신 눌러
+// 네이버가 여는 이웃 추가 창(또는 화면 안 상자)을 그대로 씁니다. 버튼을 못 찾거나 창이 뜨지 않으면 예전처럼 이웃 추가 창을 직접 엽니다.
+const pendNative = new Map(); // blogId(소문자) → { tabId, blogId, nick, msg, type, hold, auto, at, created, layer }
+const PRESS_WAIT = 3500;
+chrome.tabs.onCreated.addListener((tab) => {
+  if (tab.openerTabId == null) return;
+  for (const p of pendNative.values()) if (p.tabId === tab.openerTabId && p.created == null && Date.now() - p.at < 10e3) { p.created = tab.id; break; }
+});
+async function pressBuddy(sender, msg) {
+  const tabId = sender.tab.id;
+  const blogId = String((msg && msg.blogId) || '');
+  if (!ID_RE.test(blogId)) return { ok: false, error: 'bad-id' };
+  const L = await buddyLog();
+  if (L.n >= BUDDY_DAY_MAX) return { ok: false, error: 'day-limit', n: L.n };
+  const s = await getSettings();
+  const nick = cleanStr(msg.nick, 30);
+  const p = { tabId, blogId, nick, msg: NBX.buddyMessage(s.cmt.buddyMsg, nick, (n) => NBXC.callable(n)), type: s.cmt.buddyType, hold: !!msg.hold, auto: s.cmt.buddyOneClick !== false, at: Date.now(), created: null, layer: false };
+  const key = blogId.toLowerCase();
+  pendNative.set(key, p);
+  const r = await Promise.race([
+    chrome.tabs.sendMessage(tabId, { type: 'nbx-nb-press', blogId }).catch(() => null),
+    new Promise((res) => setTimeout(() => res(null), 2500))
+  ]);
+  if (r && r.already) { pendNative.delete(key); return { ok: false, error: 'already' }; }
+  if (r && r.clicked) {
+    const t0 = Date.now();
+    while (Date.now() - t0 < PRESS_WAIT && p.created == null && !p.layer && !p.hello) await new Promise((res) => setTimeout(res, 150));
+    if (p.created != null || p.layer || p.hello) return { ok: true, mode: p.layer ? 'layer' : 'button', auto: p.auto };
+  }
+  pendNative.delete(key);
+  const o = await openBuddy({ blogId, nick: msg.nick }, { origin: tabId, hold: !!msg.hold });
+  return o && o.ok ? { ...o, mode: 'url', pressed: !!(r && r.clicked) } : o;
+}
 async function openBuddyNow(it, opts = {}) {
   if (!ID_RE.test(it.blogId || '')) return { ok: false, error: 'bad-id' };
   const L = await buddyLog();
@@ -1327,7 +1365,20 @@ async function buddyHelloNow(sender, msg) {
   const tabId = tab && tab.id;
   if (tabId == null || !/^https:\/\/(m\.)?blog\.naver\.com\//.test(sender.url || '')) return { ok: false };
   const jobs = await buddyJobs();
-  let j = jobs[tabId];
+  const key = jobKey(sender, msg);
+  let j = jobs[key];
+  // 토이블록이 블로그의 [이웃추가] 버튼을 눌러 열린 창·상자: 누른 탭에서 열린 것이면 그 신청으로 이어 갑니다
+  const pb = String((msg && msg.blogId) || '').toLowerCase();
+  const p = !j && pb ? pendNative.get(pb) : null;
+  if (p && Date.now() - p.at < 30e3 && (msg.layer ? p.tabId === tabId : (p.created === tabId || tab.openerTabId === p.tabId))) {
+    pendNative.delete(pb);
+    p.hello = true; if (msg.layer) p.layer = true;
+    const c = await buddyCount(p.blogId);
+    j = { blogId: p.blogId, nick: p.nick, msg: p.msg, type: p.type, at: Date.now(), auto: p.auto && !c.over, steps: 0, origin: p.tabId, hold: p.hold, native: true, pressed: true, over: c.over, layer: !!msg.layer };
+    jobs[key] = j;
+    await saveBuddyJobs(jobs);
+  }
+  if (!j && msg && msg.layer) return { ok: false }; // 화면 안 상자는 토이블록이 누른 경우에만 돕습니다
   if (!j) {
     const s = await getSettings();
     const blogId = String((msg && msg.blogId) || '');
@@ -1345,16 +1396,17 @@ async function buddyHelloNow(sender, msg) {
     }
     const c = sameBlog ? await buddyCount(blogId) : { over: false };
     j = { blogId, nick, msg: NBX.buddyMessage(s.cmt.buddyMsg, nick, (n) => NBXC.callable(n)), type: s.cmt.buddyType, at: Date.now(), auto: sameBlog && !c.over, steps: 0, origin: tab.openerTabId == null ? null : tab.openerTabId, native: true, over: c.over };
-    jobs[tabId] = j;
+    jobs[key] = j;
     await saveBuddyJobs(jobs);
   }
   return { ok: true, blogId: j.blogId, nick: j.nick, msg: j.msg, type: j.type, auto: !!j.auto && !j.result && !j.stopped, over: !!j.over, result: j.result || '', done: j.picked || '' };
 }
 function buddyFilled(sender, msg) { return bq(() => buddyFilledNow(sender, msg)); }
 async function buddyFilledNow(sender, msg) {
-  const tabId = sender.tab && sender.tab.id;
+  if (!sender.tab) return { ok: false };
+  const tabId = jobKey(sender, msg);
   const jobs = await buddyJobs();
-  if (tabId == null || !jobs[tabId]) return { ok: false };
+  if (!jobs[tabId]) return { ok: false };
   jobs[tabId].filled = !!msg.filled; jobs[tabId].radio = !!msg.picked; // picked(서로이웃/이웃 결과)와 따로 둡니다
   await saveBuddyJobs(jobs);
   return { ok: true };
@@ -1362,9 +1414,9 @@ async function buddyFilledNow(sender, msg) {
 // 확장이 창 안의 버튼(다음·확인 등)을 누르기 전에 묻습니다: 사용자가 누른 창이고, 아직 몇 번 안 눌렀을 때만
 function buddyStep(sender, msg) { return bq(() => buddyStepNow(sender, msg)); }
 async function buddyStepNow(sender, msg) {
-  const tabId = sender.tab && sender.tab.id;
+  if (!sender.tab) return { ok: false };
   const jobs = await buddyJobs();
-  const j = tabId == null ? null : jobs[tabId];
+  const j = jobs[jobKey(sender, msg)];
   if (!j || !j.auto || j.result || j.stopped) return { ok: false };
   if (j.steps >= BUDDY_STEP_MAX) return { ok: false, error: 'too-many' };
   j.steps++; j.lastStep = cleanStr(msg && msg.label, 20);
@@ -1372,11 +1424,12 @@ async function buddyStepNow(sender, msg) {
   await saveBuddyJobs(jobs);
   return { ok: true, step: j.steps };
 }
-function buddyStop(sender) { return bq(() => buddyStopNow(sender)); }
-async function buddyStopNow(sender) {
-  const tabId = sender.tab && sender.tab.id;
+function buddyStop(sender, msg) { return bq(() => buddyStopNow(sender, msg)); }
+async function buddyStopNow(sender, msg) {
+  if (!sender.tab) return { ok: false };
+  const tabId = jobKey(sender, msg);
   const jobs = await buddyJobs();
-  if (tabId == null || !jobs[tabId]) return { ok: false };
+  if (!jobs[tabId]) return { ok: false };
   jobs[tabId].stopped = true;
   await saveBuddyJobs(jobs);
   return { ok: true };

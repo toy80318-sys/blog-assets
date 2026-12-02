@@ -2,10 +2,11 @@
 // 사용자가 버튼을 눌러 연 이웃 추가 창에서만 동작합니다(토이블록의 서로이웃 버튼, 또는 블로그 화면의 이웃추가 버튼).
 // '서로이웃'(설정에 따라 '이웃')을 고르고 신청 메시지를 채운 뒤, 설정이 켜져 있으면 [다음]·[확인]까지 눌러 신청을 마칩니다.
 // 한 창에서 누르는 버튼은 몇 개로 제한하고, 완료·이미 이웃 화면을 알아보면 멈춥니다. 아래 안내 줄의 [멈추기]로 언제든 멈출 수 있습니다.
+// 블로그 화면 안에 상자로 뜨는 경우(새 창이 아닌 경우)에는 토이블록이 [이웃추가]를 누른 뒤 그 상자 안에서만 같은 방식으로 돕습니다.
 (function () {
   if (window.__nbxBuddy) return;
   window.__nbxBuddy = 1;
-  const send = (m) => { try { return chrome.runtime.sendMessage(m).catch(() => null); } catch (_) { return Promise.resolve(null); } };
+  const send0 = (m) => { try { return chrome.runtime.sendMessage(m).catch(() => null); } catch (_) { return Promise.resolve(null); } };
   const norm = (s) => String(s || '').replace(/\s+/g, ' ').trim();
   const shown = (el) => !!el && el.isConnected && el.getClientRects().length > 0 && getComputedStyle(el).visibility !== 'hidden';
   // 버튼 글자: 글자 → value → 그림 버튼의 alt → title·aria-label 순서
@@ -24,6 +25,7 @@
     return p ? norm(p.innerText || p.textContent).slice(0, 40) : '';
   };
   const blogIdOf = () => { try { return new URL(location.href).searchParams.get('blogId') || ''; } catch (_) { return ''; } };
+  const isWindow = /BuddyAdd/i.test(location.pathname);
 
   const MUTUAL = /서로\s?이웃/;
   const FOLLOW = (t) => /이웃/.test(t) && !MUTUAL.test(t);
@@ -33,9 +35,15 @@
   // 하루 한도 초과·차단·오류 안내가 뜨면 더 누르지 않고 멈춥니다
   const LIMIT = /(한도(를|가)?\s*(초과|넘)|초과(하였|했|되었)|제한되(었|어)|신청할\s*수\s*없|추가할\s*수\s*없|일시적인\s*오류|오류가\s*발생)/;
 
-  send({ type: 'nbx-cmt-nb-hello', blogId: blogIdOf() }).then((job) => {
-    if (!job || !job.ok) return;
-    const top = window.top === window;
+  let running = false;
+  function start(scope, layer, blogId) {
+  if (running) return;
+  running = true;
+  const send = (m) => send0(layer ? { ...m, layer: true } : m);
+  const Q = (sel) => [...scope.querySelectorAll(sel)];
+  send({ type: 'nbx-cmt-nb-hello', blogId: blogId || blogIdOf() }).then((job) => {
+    if (!job || !job.ok) { running = false; return; }
+    const top = layer || window.top === window;
     const auto = !!job.auto;
     let picked = false, pickedType = '', filled = false, stopped = false, finished = !!job.result, lastAct = 0, waiting = false;
     const clicked = new Map(); // 누른 버튼 → 그때 글자(같은 버튼이 다른 단계로 바뀌면 다시 누를 수 있게)
@@ -75,6 +83,7 @@
     if (finished) return;
 
     const pageText = () => {
+      if (layer) return scope.isConnected ? (scope.innerText || '') : '';
       if (!document.body) return '';
       const t = document.body.innerText || '';
       return host && host.isConnected ? t.replace(host.innerText || '', '') : t;
@@ -89,12 +98,12 @@
     }
     // 신청 버튼 후보: 화면에 보이고, [다음]·[확인]·[신청] 같은 글자인 것. 취소·이전·닫기는 고르지 않습니다
     function nextButton() {
-      const list = [...document.querySelectorAll('button, a, input[type="button"], input[type="submit"], input[type="image"]')]
+      const list = Q('button, a, input[type="button"], input[type="submit"], input[type="image"]')
         .filter((b) => !(host && host.contains(b)) && shown(b) && !b.disabled && NEXT.test(textOf(b)));
       return list.find((b) => clicked.get(b) !== textOf(b)) || null;
     }
     function pickRadio() {
-      const radios = [...document.querySelectorAll('input[type="radio"]')].filter((r) => shown(r) || shown(r.closest('label')));
+      const radios = Q('input[type="radio"]').filter((r) => shown(r) || shown(r.closest('label')));
       if (!radios.length) return false;
       const mutual = radios.find((r) => MUTUAL.test(labelOf(r)));
       const follow = radios.find((r) => FOLLOW(labelOf(r)));
@@ -108,7 +117,7 @@
     function fillMessage() {
       const pt = pickedType || job.done;
       if (pt === 'follow' || (job.type === 'follow' && pt !== 'mutual')) return false; // 이웃으로 추가할 때는 메시지를 보내지 않음
-      const ta = [...document.querySelectorAll('textarea')].find(shown);
+      const ta = Q('textarea').find(shown);
       if (!ta) return false;
       const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set;
       set.call(ta, job.msg.slice(0, Number(ta.maxLength) > 0 ? ta.maxLength : 200));
@@ -121,6 +130,14 @@
     let limitBase = null;
     function tick() {
       if (finished) return;
+      // 화면 안 상자: 마지막 버튼을 누른 뒤 상자가 닫히고 오류 안내가 없으면 마친 것으로 봅니다
+      if (layer && clicked.size && (!scope.isConnected || !shown(scope))) {
+        const rest = document.body ? document.body.innerText || '' : '';
+        if (ALREADY.test(rest)) { finish('already'); return; }
+        if (LIMIT.test(rest) && !limitBase) { finish('fail'); return; }
+        finish(pickedType || job.done || (job.type === 'follow' ? 'follow' : 'mutual'));
+        return;
+      }
       const text = pageText();
       if (DONE.test(text)) { finish(pickedType || job.done || (job.type === 'follow' ? 'follow' : 'mutual')); return; }
       if (ALREADY.test(text)) { finish('already'); return; }
@@ -130,14 +147,14 @@
       if (!picked) picked = pickRadio();
       if (!filled) { filled = fillMessage(); if (filled) send({ type: 'nbx-cmt-nb-filled', filled, picked }); }
       // 빨간 테두리로 다음에 누를 버튼을 보여 줍니다
-      document.querySelectorAll('button, a, input[type="button"], input[type="submit"], input[type="image"]').forEach((b) => {
+      Q('button, a, input[type="button"], input[type="submit"], input[type="image"]').forEach((b) => {
         if (b.dataset.nbxMark || (host && host.contains(b)) || !shown(b)) return;
         if (NEXT.test(textOf(b))) { b.dataset.nbxMark = '1'; b.style.outline = '3px solid #e83232'; b.style.outlineOffset = '2px'; }
       });
       if (auto && !stopped && !waiting && Date.now() - lastAct > 900 && Date.now() - t0 > 700) {
         const b = nextButton();
         // 고를 칸이 있는데 아직 못 골랐으면 누르지 않습니다(예상과 다른 화면)
-        const radiosPending = !picked && [...document.querySelectorAll('input[type="radio"]')].some(shown);
+        const radiosPending = !picked && Q('input[type="radio"]').some(shown);
         if (b && !radiosPending) {
           waiting = true;
           const label = textOf(b);
@@ -158,4 +175,8 @@
     }
     tick();
   });
+  }
+  // 이웃 추가 창(새 창)에서는 바로 시작, 블로그 화면에서는 토이블록이 [이웃추가]를 누른 뒤 부를 때만
+  globalThis.__nbxBuddyStart = (box, blogId) => start(box, true, blogId);
+  if (isWindow) start(document, false);
 })();

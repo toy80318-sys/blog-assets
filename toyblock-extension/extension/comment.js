@@ -112,7 +112,57 @@
   }
   if (!/(^|\.)blog\.naver\.com$/.test(host)) return;
   if (/Redirect=Write|\/postwrite|PostWriteForm|PostUpdateForm|Redirect=Update/i.test(location.href)) return;
+  pressMode();
   postMode();
+
+  // ───────────── 블로그의 [이웃추가] 버튼 누르기 ─────────────
+  // 댓글 카드의 [등록 + 서로이웃 신청]을 사용자가 누르면, 이 탭의 모든 프레임이 블로그 자체의 [이웃추가] 버튼을 찾아 봅니다.
+  // 찾은 프레임이 그 버튼을 눌러 네이버가 이웃 추가 창(또는 화면 안 상자)을 열게 합니다.
+  function pressMode() {
+    const vis = (el) => !!(el && el.isConnected && el.getClientRects().length && getComputedStyle(el).visibility !== 'hidden' && getComputedStyle(el).display !== 'none');
+    const OURS = '#nbx-cmt-host, #nbx-panel-host, #nbx-buddy-hint, #nbx-bar';
+    const labelOf = (el) => clean(el.innerText || el.textContent || el.getAttribute('aria-label') || el.getAttribute('title') || (el.querySelector && el.querySelector('img[alt]') ? el.querySelector('img[alt]').getAttribute('alt') : ''));
+    const attrsOf = (el) => [el.className && el.className.baseVal != null ? el.className.baseVal : el.className, el.id, el.getAttribute('onclick'), el.getAttribute('href'), el.getAttribute('data-click-area'), el.getAttribute('data-blog-id'), el.getAttribute('data-blogid')].join(' ').toLowerCase();
+    function findBuddyButton(blogId) {
+      const id = String(blogId || '').toLowerCase();
+      let best = null, bestScore = 0, already = null;
+      const els = [...document.querySelectorAll('a, button, [role="button"]')];
+      document.querySelectorAll('img[alt*="이웃"]').forEach((img) => { const a = img.closest('a, button, [role="button"]'); if (a) els.push(a); });
+      for (const el of els) {
+        if (!vis(el) || el.closest(OURS)) continue;
+        const t = labelOf(el);
+        if (!t || t.length > 14) continue;
+        const at = attrsOf(el);
+        if (/^[+＋]?\s*이웃\s?추가(하기)?$/.test(t)) {
+          let sc = 1;
+          if (/buddy|neighbor/.test(at)) sc += 2;
+          if (id && at.includes(id)) sc += 2;
+          if (sc > bestScore) { best = el; bestScore = sc; }
+        } else if (/^(서로\s?이웃|이웃)(\s?(중|맺기\s?중|신청\s?중))?$/.test(t) && /buddy|neighbor/.test(at)) already = el;
+      }
+      return { btn: best, already };
+    }
+    chrome.runtime.onMessage.addListener((m, sender, reply) => {
+      if (sender.id !== chrome.runtime.id || !m || m.type !== 'nbx-nb-press') return false;
+      const { btn, already } = findBuddyButton(m.blogId);
+      if (!btn) { if (already) { reply({ already: true }); } return false; } // 버튼이 없는 프레임은 대답하지 않음(다른 프레임이 대답)
+      const BOX = '[role="dialog"], .layer, .ly, [class*="layer"], [class*="popup"], [class*="modal"], form';
+      const before = new Set([...document.querySelectorAll(BOX)].filter(vis)); // 누르기 전부터 보이던 상자는 빼고 봅니다
+      btn.click();
+      reply({ clicked: true, top: window.top === window });
+      // 새 창 대신 화면 안 상자로 뜨는 경우: 서로이웃 고르는 칸이 있는 상자를 찾아 같은 방식으로 돕습니다
+      const t0 = Date.now();
+      const watch = () => {
+        const box = [...document.querySelectorAll(BOX)]
+          .filter((el) => !before.has(el))
+          .find((el) => vis(el) && !el.closest(OURS) && /서로\s?이웃/.test(el.innerText || '') && (el.querySelector('input[type="radio"], textarea')));
+        if (box && globalThis.__nbxBuddyStart) { globalThis.__nbxBuddyStart(box, m.blogId); return; }
+        if (Date.now() - t0 < 6000) setTimeout(watch, 300);
+      };
+      setTimeout(watch, 300);
+      return false;
+    });
+  }
 
   // ───────────── 검색 · 이웃새글 화면: 💬 버튼 ─────────────
   function linkMode() {
@@ -526,8 +576,10 @@
     async function openNb(hold) {
       active.nb = 'wait';
       renderGo();
-      const r = await send({ type: 'nbx-cmt-nb-open', blogId: active.post.blogId, nick: active.post.nick || active.job.nick, hold: !!hold });
-      if (r && r.ok) { toast(r.auto ? `${nbLabel()} 창에서 신청까지 진행해요` : '이웃 추가 창을 열었어요. 메시지를 확인하고 신청을 눌러 주세요.'); return true; }
+      // 블로그의 [이웃추가] 버튼을 눌러 네이버 창으로 진행합니다(버튼을 못 찾으면 이웃 추가 창을 직접 열어요)
+      const r = await send({ type: 'nbx-cmt-nb-press', blogId: active.post.blogId, nick: active.post.nick || active.job.nick, hold: !!hold });
+      if (r && r.ok) { toast(r.auto ? `[이웃추가]를 눌렀어요 — ${nbLabel()}까지 진행해요` : '이웃 추가 창을 열었어요. 메시지를 확인하고 신청을 눌러 주세요.'); return true; }
+      if (r && r.error === 'already') { active.nb = 'already'; renderGo(); toast('이미 이웃이거나 신청한 블로그예요'); return false; }
       active.nb = '';
       renderGo();
       toast(r && r.error === 'day-limit' ? '오늘은 이웃 신청을 충분히 했어요(하루 50개).' : '이웃 추가 창을 열지 못했어요.');
@@ -543,7 +595,7 @@
       const T = { mutual: '서로이웃 신청을 보냈어요 ✓', follow: '이웃으로 추가했어요 ✓', already: '이미 이웃이거나 신청한 블로그예요', closed: '이웃 추가 창이 닫혔어요', cancel: '이웃 추가 창을 닫았어요' };
       toast(T[m.result] || '서로이웃 신청을 마치지 못했어요');
       renderGo();
-      if (active.holdQueue) releaseQueue();
+      if (active.holdQueue) { if (active.posted) releaseQueue(); else active.nbEarly = true; } // 등록 확인보다 신청이 먼저 끝난 경우
     }
     function releaseQueue() {
       if (!active || !active.holdQueue) return;
@@ -583,16 +635,18 @@
       active.posting = true;
       renderGo();
       setStatus('등록하는 중…');
+      const hold = withBuddy && !!active.job.queue;
+      if (hold) active.holdQueue = true;
+      // 이웃추가 버튼은 사용자가 누른 직후에 눌러야 네이버 창이 막히지 않아서, 댓글 등록과 함께 바로 시작합니다
+      const nbP = withBuddy ? openNb(hold) : null;
       btn.click();
       const gone = await waitFor(() => { const now = findInput(); return now && !clean(valueOf(now)) ? true : null; }, 6000, 250); // 입력칸이 남아 있고 비워졌을 때만 등록으로 봅니다
       active.posting = false;
-      if (!gone) { markSubmit(); setStatus('등록이 확인되지 않았어요. 네이버 안내를 확인하고 [등록]을 직접 눌러 주세요.', 'err'); renderGo(); return; }
-      const hold = withBuddy && !!active.job.queue;
-      if (hold) active.holdQueue = true;
+      if (!gone) { active.holdQueue = false; markSubmit(); setStatus('등록이 확인되지 않았어요. 네이버 안내를 확인하고 [등록]을 직접 눌러 주세요.', 'err'); renderGo(); return; }
       await onPosted(hold);
-      if (withBuddy) {
-        const opened = await openNb(hold);
-        if (!opened) releaseQueue();
+      if (nbP) {
+        const opened = await nbP;
+        if (!opened || active.nbEarly) releaseQueue();
         else if (hold) nbTimer = setTimeout(releaseQueue, 40000); // 창에서 끝나지 않아도 40초 뒤에는 다음 글로
       }
     }
