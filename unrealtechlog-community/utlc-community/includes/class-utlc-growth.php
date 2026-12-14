@@ -94,7 +94,7 @@ class UTLC_Growth {
 				$raw = 'md' === get_post_meta( $post->ID, '_utlc_format', true ) && class_exists( 'UTLC_Content' )
 					? html_entity_decode( UTLC_Content::excerpt( $post->post_content, 150 ), ENT_QUOTES, 'UTF-8' )
 					: wp_trim_words( wp_strip_all_tags( $post->post_content ), 40, '…' );
-				return '' !== trim( $raw ) ? $raw : wp_strip_all_tags( $post->post_title );
+				return apply_filters( 'utlc_growth_description', '' !== trim( $raw ) ? $raw : wp_strip_all_tags( $post->post_title ), $post );
 			case 'board':
 				return $v['board']->description ? $v['board']->description : $v['board']->name . ' — ' . $name;
 			case 'profile':
@@ -108,7 +108,7 @@ class UTLC_Growth {
 	protected static function image() {
 		$v = self::view();
 		if ( 'single' === $v['route'] && ( ! class_exists( 'UTLC_Levels' ) || UTLC_Levels::can_read( $v['post'] ) ) ) {
-			$img = get_the_post_thumbnail_url( $v['post'], 'large' );
+			$img = apply_filters( 'utlc_growth_image', get_the_post_thumbnail_url( $v['post'], 'large' ), get_post( $v['post'] ) );
 			if ( $img ) {
 				return $img;
 			}
@@ -301,7 +301,7 @@ class UTLC_Growth {
 				if ( '' !== $edited ) {
 					$item['dateModified'] = mysql2date( 'c', $edited . ' +0000', false );
 				}
-				$img = get_the_post_thumbnail_url( $post, 'large' );
+				$img = apply_filters( 'utlc_growth_image', get_the_post_thumbnail_url( $post, 'large' ), $post );
 				if ( $img ) {
 					$item['image'] = $img;
 				}
@@ -434,7 +434,7 @@ class UTLC_Growth {
 			'description'        => '' !== $text ? wpautop( esc_html( $text ) ) : esc_html( $post->post_title ),
 			'datePosted'         => mysql2date( 'c', $post->post_date_gmt . ' +0000', false ),
 			'hiringOrganization' => array( '@type' => 'Organization', 'name' => $company ),
-			'directApply'        => true,
+			'directApply'        => '' === UTLC_Recruit::meta( $post->ID, 'source' ),
 			'url'                => get_permalink( $post ),
 			'identifier'         => array( '@type' => 'PropertyValue', 'name' => get_bloginfo( 'name' ), 'value' => (string) $post->ID ),
 		);
@@ -764,7 +764,7 @@ JS;
 		echo '<div class="utlc-card utlc-side-card"><div class="utlc-side-card__head">🤝 친구 초대</div><div class="utlc-side-card__body">';
 		if ( $uid ) {
 			$url = self::invite_url( $uid );
-			echo '<p>' . esc_html( sprintf( '초대 링크로 가입한 친구가 첫 글을 올리면 나는 카르마 +%d, 친구는 +5. 등급이 빨리 올라가요.', self::INVITE_KARMA ) ) . '</p>';
+			echo '<p>' . esc_html( sprintf( '초대 링크로 가입한 친구가 첫 글을 올리면 나는 카르마 +%d, 친구는 +5를 받아요.', self::INVITE_KARMA ) ) . '</p>';
 			echo '<div class="utlc-invite"><input class="utlc-input" type="text" readonly value="' . esc_attr( $url ) . '" onclick="this.select()"><button type="button" class="utlc-btn utlc-btn--sm" onclick="var i=this.previousElementSibling;i.select();if(navigator.clipboard){navigator.clipboard.writeText(i.value);}this.textContent=\'복사됨\';">복사</button></div>';
 			echo '<p class="utlc-muted">지금까지 초대한 회원: ' . (int) get_user_meta( $uid, '_utlc_invites', true ) . '명</p>';
 		} else {
@@ -818,12 +818,15 @@ JS;
 		}
 		if ( class_exists( 'UTLC_Levels' ) && 0 === UTLC_Levels::post_count( $uid ) ) {
 			$free = class_exists( 'UTLC_Core' ) ? UTLC_Core::board( 'free' ) : null;
-			echo '<div class="utlc-card utlc-onboard"><div><strong>첫 글을 남겨 보세요 ✍️</strong><p class="utlc-muted">자기소개나 요즘 작업 중인 걸 올리면 Lv.2 일반 등급에 한 걸음 가까워져요. 해외 사례 분석 같은 회원 공개 글도 볼 수 있게 됩니다.</p></div><a class="utlc-btn utlc-btn--primary" href="' . esc_url( utlc_submit_url( $free ) ) . '">자기소개 쓰기</a></div>';
+			echo '<div class="utlc-card utlc-onboard"><div><strong>첫 글을 남겨 보세요 ✍️</strong><p class="utlc-muted">글 1개와 댓글 3개를 남기면 Lv.2 일반 등급이 되어 해외 사례 분석 같은 회원 공개 글을 볼 수 있어요.</p></div><a class="utlc-btn utlc-btn--primary" href="' . esc_url( utlc_submit_url( $free ) ) . '">자기소개 쓰기</a></div>';
 		}
 	}
 
 	/** Own profile: invite link + email preferences. */
 	public static function profile_extra( $user ) {
+		if ( class_exists( 'UTLC_Levels' ) ) {
+			echo '<div class="utlc-card utlc-side-card"><div class="utlc-side-card__head">🏅 등급 기준</div><div class="utlc-side-card__body">' . UTLC_Levels::rules_html() . '<p class="utlc-muted">글과 댓글을 남기면 조건을 채우는 순간 자동으로 등급이 올라갑니다.</p></div></div>'; // phpcs:ignore -- escaped inside
+		}
 		echo '<div class="utlc-card utlc-side-card"><div class="utlc-side-card__head">🤝 친구 초대 · 🔔 알림</div><div class="utlc-side-card__body">';
 		$url = self::invite_url( $user->ID );
 		echo '<div class="utlc-invite"><input class="utlc-input" type="text" readonly value="' . esc_attr( $url ) . '" onclick="this.select()"></div>';

@@ -35,6 +35,7 @@ if ( ! $thumb ) {
 		$thumb = wp_get_attachment_image_url( (int) reset( $imgs ), 'medium' );
 	}
 }
+$thumb = apply_filters( 'utlc_post_thumb', $thumb, $post );
 $icon = ( $board && method_exists( 'UTLC_Core', 'board_meta' ) ) ? UTLC_Core::board_meta( $board, 'utlc_icon' ) : '';
 
 // Level-gated posts show only the title (and a lock badge) to members below the required level.

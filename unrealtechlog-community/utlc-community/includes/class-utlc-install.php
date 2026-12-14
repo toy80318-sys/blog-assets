@@ -68,9 +68,19 @@ class UTLC_Install {
 		if ( (string) get_option( 'utlc_db_version' ) === (string) UTLC_DB_VERSION ) {
 			return;
 		}
+		$from = (int) get_option( 'utlc_db_version' );
 		self::create_tables();
 		if ( taxonomy_exists( 'utlc_board' ) ) {
 			self::create_default_boards();
+			if ( $from > 0 && $from < 3 ) {
+				// v3: clearer names for the recruiting boards (only if the admin never renamed them).
+				foreach ( array( 'jobs' => array( '채용 공고', '구인공고' ), 'projects' => array( '실무 참여', '실무 프로젝트 참여' ) ) as $slug => $names ) {
+					$t = get_term_by( 'slug', $slug, 'utlc_board' );
+					if ( $t && $names[0] === $t->name ) {
+						wp_update_term( $t->term_id, 'utlc_board', array( 'name' => $names[1] ) );
+					}
+				}
+			}
 		}
 		update_option( 'utlc_db_version', UTLC_DB_VERSION );
 		flush_rewrite_rules();
@@ -223,19 +233,19 @@ class UTLC_Install {
 			),
 			array(
 				'slug'   => 'jobs',
-				'name'   => '채용 공고',
-				'desc'   => '게임·영상·CG 분야 채용과 외주 공고를 올리고 바로 지원받는 게시판입니다.',
+				'name'   => '구인공고',
+				'desc'   => '게임·영상·CG 분야 구인·외주 공고 게시판입니다. 다른 사이트 공고는 원문 링크(출처)와 함께 올려 주세요.',
 				'type'   => 'recruit',
 				'icon'   => '💼',
 				'color'  => '#7b61ff',
 				'perm'   => 'members',
 				'flairs' => '정규직,계약직,프리랜서,인턴',
-				'rules'  => "회사·팀 이름과 마감일을 꼭 적어 주세요.\n허위·과장 공고는 삭제됩니다.\n지원자 개인정보는 채용 목적으로만 사용해 주세요.",
+				'rules'  => "회사·팀 이름과 마감일을 꼭 적어 주세요.\n다른 사이트 공고를 옮길 때는 원문 링크를 넣고 핵심 조건만 요약해 주세요.\n허위·과장 공고는 삭제됩니다.\n지원자 개인정보는 채용 목적으로만 사용해 주세요.",
 				'order'  => 5,
 			),
 			array(
 				'slug'   => 'projects',
-				'name'   => '실무 참여',
+				'name'   => '실무 프로젝트 참여',
 				'desc'   => '실제 프로젝트에 참여할 사람을 모집하고 신청받는 게시판입니다.',
 				'type'   => 'recruit',
 				'icon'   => '🛠️',
@@ -281,6 +291,30 @@ class UTLC_Install {
 				'rules'  => "원문 출처 링크를 꼭 남겨 주세요.\n요약 → 기술 포인트 → 우리에게 주는 시사점 순으로 정리하면 좋아요.",
 				'order'  => 9,
 				'read'   => 2,
+			),
+			array(
+				'slug'   => 'unrealnews',
+				'name'   => '언리얼 뉴스',
+				'desc'   => '에픽게임즈·언리얼 엔진 공식 소식, 새 기능, 실제 제작 사례를 매일 정리합니다.',
+				'type'   => 'general',
+				'icon'   => '🎮',
+				'color'  => '#0e1128',
+				'perm'   => 'members',
+				'flairs' => '공식 발표,업데이트,제작 사례,튜토리얼,이벤트',
+				'rules'  => "원문 출처 링크를 꼭 남겨 주세요.\n기사 전문을 복사하지 말고 요약과 의견을 적어 주세요.",
+				'order'  => 10,
+			),
+			array(
+				'slug'   => 'ainews',
+				'name'   => 'AI 뉴스',
+				'desc'   => '새 AI 모델 발표와 비교, 영상·이미지·3D 생성 도구, 실제 제작 활용 사례를 매일 정리합니다.',
+				'type'   => 'general',
+				'icon'   => '🧠',
+				'color'  => '#6741d9',
+				'perm'   => 'members',
+				'flairs' => '새 모델,모델 비교,도구,제작 사례,업계 소식',
+				'rules'  => "원문 출처 링크를 꼭 남겨 주세요.\n벤치마크 숫자는 출처와 함께 적어 주세요.",
+				'order'  => 11,
 			),
 		);
 	}

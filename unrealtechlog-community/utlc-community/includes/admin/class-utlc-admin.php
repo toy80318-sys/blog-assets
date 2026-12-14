@@ -61,6 +61,7 @@ class UTLC_Admin {
 			'gateway_toss' => 0, 'toss_client_key' => '', 'toss_secret_key' => '', 'min_payout' => 10000,
 			'market_notice' => '', 'refund_notice' => '', 'report_threshold' => 5,
 			'site_description' => '', 'naver_verification' => '', 'google_verification' => '', 'kakao_js_key' => '',
+			'member_gauge' => 1, 'member_goal' => 0, 'level2_posts' => 1, 'level2_comments' => 3, 'level3_posts' => 5, 'level3_comments' => 20, 'level4_posts' => 20, 'level4_comments' => 80,
 		);
 	}
 
@@ -897,6 +898,16 @@ class UTLC_Admin {
 				'min_payout'       => array( 'int', '최소 정산 요청 금액(원)', 0, 100000000 ),
 				'market_notice'    => array( 'textarea', '통신판매중개 고지' ),
 				'refund_notice'    => array( 'textarea', '환불(청약철회) 안내' ),
+			),
+			'회원·등급' => array(
+				'member_gauge'    => array( 'bool', '상단에 가입 회원 게이지 바 표시' ),
+				'member_goal'     => array( 'int', '회원 목표 인원 (0 = 100·300·500·1000… 자동)', 0, 10000000 ),
+				'level2_posts'    => array( 'int', 'Lv.2 일반 — 필요한 글 수', 0, 100000 ),
+				'level2_comments' => array( 'int', 'Lv.2 일반 — 필요한 댓글 수', 0, 100000 ),
+				'level3_posts'    => array( 'int', 'Lv.3 정회원 — 필요한 글 수', 0, 100000 ),
+				'level3_comments' => array( 'int', 'Lv.3 정회원 — 필요한 댓글 수', 0, 100000 ),
+				'level4_posts'    => array( 'int', 'Lv.4 우수회원 — 필요한 글 수', 0, 100000 ),
+				'level4_comments' => array( 'int', 'Lv.4 우수회원 — 필요한 댓글 수', 0, 100000 ),
 			),
 			'유입·검색 노출' => array(
 				'site_description'    => array( 'textarea', '커뮤니티 소개 문구(검색·공유 미리보기 설명)' ),

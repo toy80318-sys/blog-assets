@@ -29,8 +29,8 @@ $tab = $view['tab'];
 			<div class="utlc-profile-head__info">
 				<h1><?php echo esc_html( $user->display_name ); ?></h1>
 				<div class="utlc-muted">u/<?php echo esc_html( $user->user_nicename ); ?> <?php echo class_exists( 'UTLC_Levels' ) ? UTLC_Levels::badge( $user->ID ) : ''; // phpcs:ignore -- escaped in badge() ?></div>
-				<?php if ( $is_self && class_exists( 'UTLC_Levels' ) && ( $utlc_next = UTLC_Levels::next_level_info( $user->ID ) ) ) : ?>
-					<div class="utlc-muted utlc-level-next"><?php echo esc_html( sprintf( '다음 등급 Lv.%d %s까지: 글 %d개 · 카르마 %d점', $utlc_next['level'], $utlc_next['name'], $utlc_next['posts'], $utlc_next['karma'] ) ); ?></div>
+				<?php if ( $is_self && class_exists( 'UTLC_Levels' ) ) : ?>
+					<?php echo UTLC_Levels::progress_html( $user->ID ); // phpcs:ignore -- escaped inside ?>
 				<?php endif; ?>
 				<?php if ( function_exists( 'utlc_is_banned' ) && utlc_is_banned( $user->ID ) ) : ?>
 					<span class="utlc-badge utlc-badge--danger">이용 제한</span>

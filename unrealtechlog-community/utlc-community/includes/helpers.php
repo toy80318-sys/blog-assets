@@ -40,6 +40,14 @@ function utlc_default_settings() {
 		'naver_verification'    => '',
 		'google_verification'   => '',
 		'kakao_js_key'          => '',
+		'member_gauge'          => 1,
+		'member_goal'           => 0,
+		'level2_posts'          => 1,
+		'level2_comments'       => 3,
+		'level3_posts'          => 5,
+		'level3_comments'       => 20,
+		'level4_posts'          => 20,
+		'level4_comments'       => 80,
 	);
 }
 
@@ -208,7 +216,7 @@ function utlc_get_template_part( $slug, $args = array() ) {
 
 function utlc_flash( $msg, $type = 'success' ) {
 	$data = wp_json_encode( array( 'msg' => (string) $msg, 'type' => (string) $type ) );
-	$_COOKIE['utlc_flash'] = $data;
+	$_COOKIE['utlc_flash'] = wp_slash( $data ); // same-request reads go through wp_unslash() like real cookies.
 	if ( ! headers_sent() ) {
 		setcookie( 'utlc_flash', $data, time() + 60, COOKIEPATH ? COOKIEPATH : '/', COOKIE_DOMAIN, is_ssl(), true );
 	}

@@ -12,6 +12,7 @@ $view = UTLC_Router::view();
 <?php wp_body_open(); ?>
 <div class="utlc-app" id="utlc-app">
 	<?php UTLC_Router::render( 'parts/topbar', array( 'view' => $view ) ); ?>
+	<?php do_action( 'utlc_after_topbar', $view ); ?>
 	<div class="utlc-shell">
 		<aside class="utlc-leftnav" id="utlc-leftnav" aria-label="<?php echo esc_attr( '커뮤니티 메뉴' ); ?>">
 			<?php UTLC_Router::render( 'parts/left-nav', array( 'view' => $view ) ); ?>

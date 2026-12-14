@@ -3,7 +3,7 @@
  * Plugin Name:       UTLC 커뮤니티 (언리얼테크로그)
  * Plugin URI:        https://unrealtechlog.com/
  * Description:       레딧 스타일 커뮤니티(게시판·투표·댓글) + 3D 모델 마켓. 기존 블로그 글은 그대로 유지하면서 게시판에 연결합니다.
- * Version:           1.2.0
+ * Version:           1.3.0
  * Requires at least: 6.0
  * Requires PHP:      7.4
  * Author:            언리얼테크로그
@@ -15,8 +15,8 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UTLC_VERSION', '1.2.0' );
-define( 'UTLC_DB_VERSION', '2' );
+define( 'UTLC_VERSION', '1.3.0' );
+define( 'UTLC_DB_VERSION', '4' );
 define( 'UTLC_FILE', __FILE__ );
 define( 'UTLC_DIR', plugin_dir_path( __FILE__ ) );
 define( 'UTLC_URL', plugin_dir_url( __FILE__ ) );
@@ -39,6 +39,8 @@ function utlc_load_files() {
 		'includes/class-utlc-levels.php',
 		'includes/class-utlc-recruit.php',
 		'includes/class-utlc-growth.php',
+		'includes/class-utlc-members.php',
+		'includes/class-utlc-news.php',
 	);
 	if ( is_admin() ) {
 		$files[] = 'includes/admin/class-utlc-admin.php';
@@ -88,6 +90,8 @@ function utlc_boot() {
 		'UTLC_Levels',
 		'UTLC_Recruit',
 		'UTLC_Growth',
+		'UTLC_Members',
+		'UTLC_News',
 		'UTLC_Admin',
 		'UTLC_Admin_Recruit',
 	);

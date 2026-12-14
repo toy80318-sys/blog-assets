@@ -11,3 +11,5 @@ Set: 01_언리얼테크로그 2026-09-28 (Google Drive). Each original file is n
 | hero.jpg | 1NON26IzQXDCFBCSRabNrsTPfXRiMLy5m | 04_라이팅채널_캐릭터전용_림라이트 |
 
 All resized to max width 1200px, JPEG quality 82, optimized.
+
+Post covers `cover-*.jpg` (title text in WenQuanYi Zen Hei) and board banners `board-{unrealnews,ainews,jobs,projects,portfolio,ai,global}.jpg` (colour overlay, no text) were generated from the images above, 1200×630.

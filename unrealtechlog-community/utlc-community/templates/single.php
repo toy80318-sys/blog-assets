@@ -58,6 +58,7 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 			<?php if ( $utlc_locked ) : ?>
 				<?php echo UTLC_Levels::locked_box( $post ); // phpcs:ignore -- escaped in locked_box() ?>
 			<?php else : ?>
+			<?php do_action( 'utlc_single_before_body', $post ); ?>
 			<?php if ( 'link' === $kind && '' !== $link ) : ?>
 				<?php if ( $yt ) : ?>
 					<div class="utlc-embed"><iframe src="<?php echo esc_url( 'https://www.youtube-nocookie.com/embed/' . rawurlencode( $yt ) ); ?>" title="YouTube" loading="lazy" allowfullscreen allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>

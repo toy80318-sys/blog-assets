@@ -1,6 +1,6 @@
 <?php
 /**
- * Recruiting boards (채용 공고, 실무 참여) and applications.
+ * Recruiting boards (구인공고, 실무 프로젝트 참여) and applications.
  *
  * - Boards of type "recruit" get extra post fields: 회사·팀, 근무 형태, 지역, 보수, 마감일.
  * - Each recruit post shows an apply box; applications go to {prefix}utlc_applications.
@@ -47,6 +47,7 @@ class UTLC_Recruit {
 			'location' => array( '지역', 'text', '예: 서울 / 원격' ),
 			'pay'      => array( '보수', 'text', '예: 월 300만 원, 협의' ),
 			'deadline' => array( '마감일', 'date', '' ),
+			'source'   => array( '원문 공고 링크 (다른 사이트 공고를 옮길 때 필수)', 'url', 'https://…' ),
 		);
 	}
 
@@ -68,7 +69,7 @@ class UTLC_Recruit {
 		$show = self::is_recruit_board( $board );
 		?>
 		<fieldset class="utlc-recruit-fields" data-utlc-board-types="recruit"<?php echo $show ? '' : ' hidden'; ?>>
-			<legend>모집 정보 <span class="utlc-muted">(채용·실무참여 게시판)</span></legend>
+			<legend>모집 정보 <span class="utlc-muted">(구인공고·실무 프로젝트 게시판)</span></legend>
 			<div class="utlc-grid utlc-grid--2">
 				<?php foreach ( self::fields() as $key => $f ) :
 					$id  = 'utlc_recruit_' . $key;
@@ -83,7 +84,7 @@ class UTLC_Recruit {
 								<?php endforeach; ?>
 							</select>
 						<?php else : ?>
-							<input class="utlc-input" type="<?php echo esc_attr( $f[1] ); ?>" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $val ); ?>" placeholder="<?php echo esc_attr( $f[2] ); ?>" maxlength="100">
+							<input class="utlc-input" type="<?php echo esc_attr( $f[1] ); ?>" id="<?php echo esc_attr( $id ); ?>" name="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $val ); ?>" placeholder="<?php echo esc_attr( $f[2] ); ?>" maxlength="<?php echo 'url' === $f[1] ? 500 : 100; ?>">
 						<?php endif; ?>
 					</div>
 				<?php endforeach; ?>
@@ -115,6 +116,15 @@ class UTLC_Recruit {
 		// phpcs:disable WordPress.Security.NonceVerification -- the submit handler already verified its nonce.
 		foreach ( self::fields() as $key => $f ) {
 			$raw = isset( $_POST[ 'utlc_recruit_' . $key ] ) ? sanitize_text_field( wp_unslash( $_POST[ 'utlc_recruit_' . $key ] ) ) : '';
+			if ( 'source' === $key ) {
+				$raw = preg_match( '#^https?://#i', $raw ) ? esc_url_raw( $raw ) : '';
+				if ( '' === $raw ) {
+					delete_post_meta( $post_id, '_utlc_recruit_source' );
+				} else {
+					update_post_meta( $post_id, '_utlc_recruit_source', substr( $raw, 0, 500 ) );
+				}
+				continue;
+			}
 			if ( 'deadline' === $key && '' !== $raw && ! preg_match( '/^\d{4}-\d{2}-\d{2}$/', $raw ) ) {
 				$raw = '';
 			}
@@ -176,13 +186,26 @@ class UTLC_Recruit {
 			if ( 'deadline' === $k ) {
 				$v = mysql2date( 'Y.m.d', $v );
 			}
+			if ( 'source' === $k ) {
+				$host  = wp_parse_url( $v, PHP_URL_HOST );
+				$rows .= '<tr><th>출처</th><td><a href="' . esc_url( $v ) . '" target="_blank" rel="nofollow noopener">' . esc_html( ( $host ? $host : '원문' ) . ' 원문 공고 보기 ↗' ) . '</a></td></tr>';
+				continue;
+			}
 			$rows .= '<tr><th>' . esc_html( $f[0] ) . '</th><td>' . esc_html( $v ) . '</td></tr>';
 		}
 		$html = '<div class="utlc-card utlc-recruit-box">';
 		if ( $rows ) {
 			$html .= '<table class="utlc-table utlc-recruit-box__info"><tbody>' . $rows . '</tbody></table>';
 		}
-		$html .= self::apply_box( $post->ID, (int) $post->post_author );
+		$src = self::meta( $post->ID, 'source' );
+		if ( '' !== $src ) {
+			// Reposted from another site: applications go to the original posting, not to us.
+			$html .= self::is_closed( $post->ID )
+				? '<div class="utlc-alert utlc-alert--info">모집이 마감되었습니다.</div>'
+				: '<div class="utlc-recruit-ext"><p class="utlc-muted">다른 사이트에서 옮겨 온 공고입니다. 지원은 원문 페이지에서 해 주세요.</p><a class="utlc-btn utlc-btn--primary" href="' . esc_url( $src ) . '" target="_blank" rel="nofollow noopener">원문에서 지원하기 ↗</a></div>';
+		} else {
+			$html .= self::apply_box( $post->ID, (int) $post->post_author );
+		}
 		$html .= '</div>';
 		return $html;
 	}

@@ -2,7 +2,8 @@
 /**
  * Member levels (사이트 등급제) and level-gated reading/writing.
  *
- * - Every member has a level 1–5 computed from activity (posts + karma), or set by an admin.
+ * - Every member has a level 1–5 computed from activity (published posts + comments), or set by an admin.
+ *   The post/comment counts for Lv.2–4 are set in 커뮤니티 → 설정 → 등급 기준.
  * - A post can require a minimum level to read (post meta _utlc_read_level), and a board can set
  *   defaults for reading (term meta utlc_read_level) and writing (utlc_write_level).
  * - Visitors below the required level still see the title, author, board and score; the body,
@@ -21,18 +22,37 @@ class UTLC_Levels {
 		add_filter( 'get_the_excerpt', array( __CLASS__, 'guard_excerpt' ), 20000, 2 );
 		add_filter( 'comments_array', array( __CLASS__, 'guard_comments' ), 20, 2 );
 		add_filter( 'preprocess_comment', array( __CLASS__, 'guard_new_comment' ), 1 );
+		add_action( 'wp', array( __CLASS__, 'level_up_notice' ), 20 ); // before the flash is read on template_redirect.
+	}
+
+	/** Default sign-up → Lv.4 criteria (published posts AND comments). */
+	public static function default_rules() {
+		return array(
+			2 => array( 'posts' => 1, 'comments' => 3 ),
+			3 => array( 'posts' => 5, 'comments' => 20 ),
+			4 => array( 'posts' => 20, 'comments' => 80 ),
+		);
 	}
 
 	/** Level names and the activity each automatic level needs. Filter: utlc_levels. */
 	public static function levels() {
+		$rules = self::default_rules();
+		foreach ( $rules as $lv => $r ) {
+			foreach ( array( 'posts', 'comments' ) as $k ) {
+				$v = function_exists( 'utlc_opt' ) ? utlc_opt( 'level' . $lv . '_' . $k ) : null;
+				if ( null !== $v && '' !== $v ) {
+					$rules[ $lv ][ $k ] = max( 0, (int) $v );
+				}
+			}
+		}
 		return apply_filters(
 			'utlc_levels',
 			array(
-				1 => array( 'name' => '새싹', 'icon' => '🌱', 'posts' => 0, 'karma' => 0 ),
-				2 => array( 'name' => '일반', 'icon' => '🔧', 'posts' => 1, 'karma' => 5 ),
-				3 => array( 'name' => '정회원', 'icon' => '⭐', 'posts' => 5, 'karma' => 30 ),
-				4 => array( 'name' => '우수회원', 'icon' => '🏆', 'posts' => 20, 'karma' => 100 ),
-				5 => array( 'name' => '운영진', 'icon' => '🛡️', 'posts' => -1, 'karma' => -1 ),
+				1 => array( 'name' => '새싹', 'icon' => '🌱', 'posts' => 0, 'comments' => 0 ),
+				2 => array( 'name' => '일반', 'icon' => '🔧', 'posts' => $rules[2]['posts'], 'comments' => $rules[2]['comments'] ),
+				3 => array( 'name' => '정회원', 'icon' => '⭐', 'posts' => $rules[3]['posts'], 'comments' => $rules[3]['comments'] ),
+				4 => array( 'name' => '우수회원', 'icon' => '🏆', 'posts' => $rules[4]['posts'], 'comments' => $rules[4]['comments'] ),
+				5 => array( 'name' => '운영진', 'icon' => '🛡️', 'posts' => -1, 'comments' => -1 ),
 			)
 		);
 	}
@@ -59,16 +79,35 @@ class UTLC_Levels {
 		return $cache[ $user_id ];
 	}
 
-	/** Level computed from activity alone. */
+	/** Approved, not-deleted comments a user left on community posts and blog posts (cached per request). */
+	public static function comment_count( $user_id ) {
+		static $cache = array();
+		$user_id = (int) $user_id;
+		if ( ! isset( $cache[ $user_id ] ) ) {
+			global $wpdb;
+			$cache[ $user_id ] = (int) $wpdb->get_var(
+				$wpdb->prepare(
+					"SELECT COUNT(*) FROM {$wpdb->comments} c
+					 INNER JOIN {$wpdb->posts} p ON p.ID = c.comment_post_ID AND p.post_status = 'publish' AND p.post_type IN ('utlc_post','post')
+					 LEFT JOIN {$wpdb->commentmeta} m ON m.comment_id = c.comment_ID AND m.meta_key = '_utlc_deleted'
+					 WHERE c.user_id = %d AND c.comment_approved = '1' AND m.meta_id IS NULL",
+					$user_id
+				)
+			);
+		}
+		return $cache[ $user_id ];
+	}
+
+	/** Level computed from activity alone: highest level whose post AND comment counts are both met. */
 	public static function auto_level( $user_id ) {
-		$posts = self::post_count( $user_id );
-		$karma = (int) get_user_meta( $user_id, '_utlc_karma', true );
-		$best  = 1;
+		$posts    = self::post_count( $user_id );
+		$comments = self::comment_count( $user_id );
+		$best     = 1;
 		foreach ( self::levels() as $lv => $req ) {
 			if ( $req['posts'] < 0 ) {
 				continue; // staff level is never automatic.
 			}
-			if ( $posts >= $req['posts'] && $karma >= $req['karma'] ) {
+			if ( $posts >= $req['posts'] && $comments >= $req['comments'] ) {
 				$best = max( $best, (int) $lv );
 			}
 		}
@@ -102,9 +141,74 @@ class UTLC_Levels {
 		return array(
 			'level' => $next,
 			'name'  => $levels[ $next ]['name'],
-			'posts' => max( 0, $levels[ $next ]['posts'] - self::post_count( $user_id ) ),
-			'karma' => max( 0, $levels[ $next ]['karma'] - (int) get_user_meta( $user_id, '_utlc_karma', true ) ),
+			'posts'          => max( 0, $levels[ $next ]['posts'] - self::post_count( $user_id ) ),
+			'comments'       => max( 0, $levels[ $next ]['comments'] - self::comment_count( $user_id ) ),
+			'need_posts'     => (int) $levels[ $next ]['posts'],
+			'need_comments'  => (int) $levels[ $next ]['comments'],
+			'have_posts'     => self::post_count( $user_id ),
+			'have_comments'  => self::comment_count( $user_id ),
 		);
+	}
+
+	/** "다음 등급 Lv.3 정회원까지 글 2개 · 댓글 5개" */
+	public static function next_text( $next ) {
+		$parts = array();
+		if ( $next['posts'] > 0 ) {
+			$parts[] = '글 ' . $next['posts'] . '개';
+		}
+		if ( $next['comments'] > 0 ) {
+			$parts[] = '댓글 ' . $next['comments'] . '개';
+		}
+		return sprintf( '다음 등급 Lv.%d %s까지 %s 남았어요.', $next['level'], $next['name'], $parts ? implode( ' · ', $parts ) : '조금' );
+	}
+
+	/** Progress bar toward the next level (posts and comments each count for half). */
+	public static function progress_html( $user_id ) {
+		$next = self::next_level_info( $user_id );
+		if ( ! $next ) {
+			return '';
+		}
+		$p   = $next['need_posts'] ? min( 1, $next['have_posts'] / $next['need_posts'] ) : 1;
+		$c   = $next['need_comments'] ? min( 1, $next['have_comments'] / $next['need_comments'] ) : 1;
+		$pct = (int) round( ( $p + $c ) * 50 );
+		return '<div class="utlc-levelbar"><div class="utlc-levelbar__track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' . $pct . '"><span style="width:' . max( 3, $pct ) . '%"></span></div>'
+			. '<div class="utlc-muted utlc-level-next">' . esc_html( sprintf( '글 %d/%d · 댓글 %d/%d — ', $next['have_posts'], $next['need_posts'], $next['have_comments'], $next['need_comments'] ) . self::next_text( $next ) ) . '</div></div>';
+	}
+
+	/** Table of the level criteria (for the profile and the 등급 안내 box). */
+	public static function rules_html() {
+		$h = '<table class="utlc-level-rules"><thead><tr><th>등급</th><th>조건</th></tr></thead><tbody>';
+		foreach ( self::levels() as $lv => $l ) {
+			if ( $l['posts'] < 0 ) {
+				$cond = '운영진 지정';
+			} elseif ( 1 === (int) $lv ) {
+				$cond = '가입하면 바로';
+			} else {
+				$cond = sprintf( '글 %d개 + 댓글 %d개', $l['posts'], $l['comments'] );
+			}
+			$h .= '<tr><td>' . esc_html( $l['icon'] . ' Lv.' . $lv . ' ' . $l['name'] ) . '</td><td>' . esc_html( $cond ) . '</td></tr>';
+		}
+		return $h . '</tbody></table>';
+	}
+
+	/** Once per new level: show a congratulation message on the next page view. */
+	public static function level_up_notice() {
+		$uid = get_current_user_id();
+		if ( ! $uid || is_admin() || wp_doing_ajax() || ! class_exists( 'UTLC_Router' ) || '' === UTLC_Router::view()['route'] ) {
+			return;
+		}
+		$now  = self::user_level( $uid );
+		$seen = (int) get_user_meta( $uid, '_utlc_seen_level', true );
+		if ( ! $seen ) {
+			update_user_meta( $uid, '_utlc_seen_level', $now );
+			return;
+		}
+		if ( $now > $seen ) {
+			update_user_meta( $uid, '_utlc_seen_level', $now );
+			if ( function_exists( 'utlc_flash' ) ) {
+				utlc_flash( sprintf( '🎉 축하합니다! Lv.%d %s 등급이 되었어요.', $now, self::name( $now ) ), 'success' );
+			}
+		}
 	}
 
 	public static function badge( $user_id, $with_name = true ) {
@@ -178,7 +282,7 @@ class UTLC_Levels {
 			$html .= '<p class="utlc-muted">' . esc_html( sprintf( '현재 등급: Lv.%d %s', $have, self::name( $have ) ) ) . '</p>';
 			$next = self::next_level_info( get_current_user_id() );
 			if ( $next ) {
-				$html .= '<p class="utlc-muted">' . esc_html( sprintf( '다음 등급(Lv.%d %s)까지 글 %d개, 카르마 %d점이 더 필요합니다. 글을 쓰고 추천을 받으면 등급이 올라갑니다.', $next['level'], $next['name'], $next['posts'], $next['karma'] ) ) . '</p>';
+				$html .= '<p class="utlc-muted">' . esc_html( self::next_text( $next ) . ' 글과 댓글을 남기면 등급이 자동으로 올라갑니다.' ) . '</p>';
 			}
 		}
 		$html .= '</div>';

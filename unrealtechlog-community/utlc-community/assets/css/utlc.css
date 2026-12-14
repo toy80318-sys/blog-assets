@@ -474,3 +474,28 @@ body.utlc-body > header:not(.utlc-topbar), body.utlc-body #masthead, body.utlc-b
 .utlc-app .utlc-email-prefs { display: grid; gap: 6px; margin-top: 10px; font-size: 13px; }
 .utlc-app .utlc-email-prefs .utlc-check { display: flex; gap: 6px; align-items: center; }
 @media (max-width: 640px) { .utlc-app .utlc-onboard { flex-direction: column; align-items: flex-start; } }
+
+/* ---------- member gauge (under top bar) and level progress ---------- */
+.utlc-app .utlc-gauge { background: var(--utlc-surface); border-bottom: 1px solid var(--utlc-border); padding: 7px 16px; font-size: 13px; }
+.utlc-app .utlc-gauge__in { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; max-width: 1400px; margin: 0 auto; }
+.utlc-app .utlc-gauge__label strong { color: var(--utlc-accent); font-size: 15px; }
+.utlc-app .utlc-gauge__track { flex: 1 1 160px; max-width: 420px; height: 10px; background: var(--utlc-surface-2); border-radius: 999px; overflow: hidden; border: 1px solid var(--utlc-border); }
+.utlc-app .utlc-gauge__fill { display: block; height: 100%; background: linear-gradient(90deg, #ff8a4c, var(--utlc-accent)); border-radius: 999px; transition: width .6s ease; }
+.utlc-app .utlc-gauge__goal { color: var(--utlc-muted); }
+.utlc-app .utlc-gauge__today { background: #e6f7ec; color: #137333; border-radius: 999px; padding: 1px 8px; font-weight: 700; }
+.utlc-app .utlc-gauge__me { color: var(--utlc-muted); font-weight: 700; }
+.utlc-app .utlc-gauge__join { color: var(--utlc-accent); font-weight: 800; text-decoration: none; }
+.utlc-app .utlc-levelbar { margin-top: 8px; max-width: 460px; }
+.utlc-app .utlc-levelbar__track { height: 8px; background: var(--utlc-surface-2); border-radius: 999px; overflow: hidden; }
+.utlc-app .utlc-levelbar__track span { display: block; height: 100%; background: var(--utlc-accent); border-radius: 999px; }
+.utlc-app .utlc-level-rules { width: 100%; border-collapse: collapse; font-size: 13px; }
+.utlc-app .utlc-level-rules td, .utlc-app .utlc-level-rules th { padding: 6px 4px; border-bottom: 1px solid var(--utlc-border); text-align: left; }
+.utlc-app .utlc-recruit-ext { padding: 12px 0 0; }
+@media (max-width: 600px) { .utlc-app .utlc-gauge__goal, .utlc-app .utlc-gauge__me { display: none; } .utlc-app .utlc-gauge__track { flex-basis: 80px; } }
+@media (prefers-reduced-motion: reduce) { .utlc-app .utlc-gauge__fill { transition: none; } }
+
+/* ---------- news cover ---------- */
+.utlc-app .utlc-cover { margin: 12px 0 16px; }
+.utlc-app .utlc-cover img { display: block; width: 100%; max-height: 460px; object-fit: cover; border-radius: 10px; background: var(--utlc-surface-2); }
+.utlc-app .utlc-cover figcaption { font-size: 12px; color: var(--utlc-muted); margin-top: 6px; }
+.utlc-app .utlc-single__body h2 { font-size: 19px; margin: 24px 0 8px; }
