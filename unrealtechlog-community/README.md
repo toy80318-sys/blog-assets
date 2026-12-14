@@ -92,3 +92,24 @@ unrealtechlog.com(WordPress)을 레딧과 같은 구조의 커뮤니티로 바�
 
 - 설계서: [SPEC.md](SPEC.md)
 - 소스: [utlc-community/](utlc-community/)
+
+## 1.2 — 유입(트래픽) 늘리기
+
+검색·공유·재방문 세 갈래로 사람이 들어오게 하는 기능입니다.
+
+**검색 노출 (구글·네이버)**
+- 구조화 데이터(JSON-LD) 자동 출력: 일반 글 `DiscussionForumPosting`(구글 "토론 및 포럼" 결과), r/qna `QAPage`, r/jobs `JobPosting`(회사명이 있고 마감 전인 공고만), 프로필 `ProfilePage`, 경로 `BreadcrumbList`, 홈 `WebSite` 검색창. 등급 잠금 글은 본문을 넣지 않습니다.
+- 커뮤니티 페이지 Open Graph/Twitter 태그(카카오톡·네이버·페이스북 미리보기), canonical, meta description. Yoast/Rank Math가 있으면 글·게시판 태그는 그 플러그인에 맡깁니다.
+- 게시판별 RSS(`/r/{게시판}/feed/`)와 커뮤니티 전체 RSS 링크, WordPress 사이트맵(`/wp-sitemap.xml`)에 커뮤니티 글 포함.
+- 설정 → "유입·검색 노출": 네이버 서치어드바이저 / 구글 서치 콘솔 확인 코드(HTML 태그 통째로 붙여넣어도 됨), 소개 문구, 카카오 JavaScript 키.
+
+**공유**
+- 글마다 공유 바: 카카오톡(키가 있으면 카카오 공유 카드, 없으면 휴대폰 공유창), 밴드, X, 페이스북, 링크 복사.
+- 로그인 회원이 공유하면 링크에 초대 코드(`?ref=아이디`)가 붙습니다.
+
+**재방문·추천**
+- 친구 초대: 초대 링크로 가입한 회원이 첫 글을 올리면 초대한 사람 카르마 +10, 새 회원 +5 (가입만으로는 보상 없음 → 가짜 계정 방지).
+- 메일: 내 댓글에 답글이 달리면 알림, 매주 월요일 09시(KST) 인기 글·답변을 기다리는 질문 요약. 모든 메일에 수신 거부 링크와 List-Unsubscribe 헤더, 프로필에서 켜고 끄기.
+- 위젯: 이번 주 인기 글, 답변을 기다리는 질문, 같은 게시판 관련 글, 비회원 가입 안내·첫 글 쓰기 안내 배너.
+
+설치 후 할 일: 네이버 서치어드바이저와 구글 서치 콘솔에 사이트 등록 → 확인 코드를 설정에 입력 → `https://unrealtechlog.com/wp-sitemap.xml`(Yoast 사용 시 `/sitemap_index.xml`)과 RSS `https://unrealtechlog.com/feed/?post_type=utlc_post` 제출. 메일이 스팸함에 가지 않게 SMTP 플러그인(WP Mail SMTP 등) 설정을 권장합니다.

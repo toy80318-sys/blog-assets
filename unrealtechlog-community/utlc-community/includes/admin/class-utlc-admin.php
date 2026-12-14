@@ -60,6 +60,7 @@ class UTLC_Admin {
 			'min_price' => 1000, 'max_price' => 5000000, 'gateway_bank' => 1, 'bank_name' => '', 'bank_account' => '', 'bank_holder' => '',
 			'gateway_toss' => 0, 'toss_client_key' => '', 'toss_secret_key' => '', 'min_payout' => 10000,
 			'market_notice' => '', 'refund_notice' => '', 'report_threshold' => 5,
+			'site_description' => '', 'naver_verification' => '', 'google_verification' => '', 'kakao_js_key' => '',
 		);
 	}
 
@@ -897,6 +898,12 @@ class UTLC_Admin {
 				'market_notice'    => array( 'textarea', '통신판매중개 고지' ),
 				'refund_notice'    => array( 'textarea', '환불(청약철회) 안내' ),
 			),
+			'유입·검색 노출' => array(
+				'site_description'    => array( 'textarea', '커뮤니티 소개 문구(검색·공유 미리보기 설명)' ),
+				'naver_verification'  => array( 'verify', '네이버 서치어드바이저 사이트 확인 코드 (HTML 태그 그대로 붙여넣어도 됨)' ),
+				'google_verification' => array( 'verify', '구글 서치 콘솔 사이트 확인 코드 (HTML 태그 그대로 붙여넣어도 됨)' ),
+				'kakao_js_key'        => array( 'text', '카카오 JavaScript 키 (선택 · 카카오톡 공유 카드용)' ),
+			),
 			'결제' => array(
 				'gateway_bank'    => array( 'bool', '무통장 입금 사용' ),
 				'bank_name'       => array( 'text', '은행명' ),
@@ -1036,6 +1043,13 @@ class UTLC_Admin {
 							}
 						}
 						$out[ $key ] = implode( ',', array_unique( $clean ) );
+						break;
+					case 'verify':
+						$raw = (string) $raw;
+						if ( preg_match( '/content\s*=\s*["\']([^"\']+)["\']/i', $raw, $m ) ) {
+							$raw = $m[1];
+						}
+						$out[ $key ] = preg_replace( '/[^A-Za-z0-9_\-]/', '', $raw );
 						break;
 					case 'secret':
 						$raw = trim( sanitize_text_field( $raw ) );

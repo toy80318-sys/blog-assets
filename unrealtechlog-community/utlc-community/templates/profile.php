@@ -126,5 +126,6 @@ $tab = $view['tab'];
 				<?php endif; ?>
 			</div>
 		</div>
+		<?php if ( $is_self ) { do_action( 'utlc_profile_self_extra', $user ); } ?>
 	</aside>
 </div>

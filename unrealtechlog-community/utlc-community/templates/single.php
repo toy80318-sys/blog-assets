@@ -110,6 +110,7 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 					<button type="button" class="utlc-chip utlc-chip--danger" data-utlc-delete-post="<?php echo esc_attr( $post->ID ); ?>" data-redirect="<?php echo esc_url( $board && function_exists( 'utlc_board_url' ) ? utlc_board_url( $board ) : UTLC_Router::community_url() ); ?>">🗑 삭제</button>
 				<?php endif; ?>
 			</div>
+			<?php do_action( 'utlc_single_after_actions', $post ); ?>
 		</article>
 
 		<?php
@@ -117,10 +118,12 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 		if ( empty( $utlc_locked ) && class_exists( 'UTLC_Comments' ) && method_exists( 'UTLC_Comments', 'render' ) ) {
 			echo UTLC_Comments::render( $post ); // phpcs:ignore -- escaped by UTLC_Comments
 		}
+		do_action( 'utlc_single_after', $post );
 		?>
 	</div>
 	<aside class="utlc-sidebar">
 		<?php UTLC_Router::render( 'parts/sidebar-board', array( 'board' => $board ) ); ?>
+		<?php do_action( 'utlc_sidebar_single_after', $post, $board ); ?>
 	</aside>
 </div>
 <?php wp_reset_postdata(); ?>

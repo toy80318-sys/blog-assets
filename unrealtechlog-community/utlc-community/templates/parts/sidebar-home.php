@@ -42,3 +42,4 @@ $name   = UTLC_Router::opt( 'community_name', '커뮤니티' );
 		<div class="utlc-side-card__body"><a class="utlc-btn utlc-btn--ghost utlc-btn--sm" href="<?php echo esc_url( home_url( '/communities/' ) ); ?>">전체 게시판 보기</a></div>
 	</div>
 <?php endif; ?>
+<?php do_action( 'utlc_sidebar_home_after' ); ?>

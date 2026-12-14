@@ -36,6 +36,10 @@ function utlc_default_settings() {
 		'market_notice'         => '언리얼테크로그는 통신판매중개자이며 통신판매의 당사자가 아닙니다. 상품 정보 및 거래에 대한 책임은 판매자에게 있습니다.',
 		'refund_notice'         => '디지털 콘텐츠 특성상 다운로드 후에는 청약철회가 제한됩니다(전자상거래법 제17조 제2항 제5호).',
 		'report_threshold'      => 5,
+		'site_description'      => '언리얼 엔진 개발자와 3D·AI 크리에이터가 질문하고, 작업을 공유하고, 3D 모델을 사고파는 커뮤니티',
+		'naver_verification'    => '',
+		'google_verification'   => '',
+		'kakao_js_key'          => '',
 	);
 }
 

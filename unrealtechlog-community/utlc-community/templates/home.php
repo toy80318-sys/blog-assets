@@ -19,6 +19,7 @@ $votes = ( is_user_logged_in() && $ids && method_exists( 'UTLC_Core', 'user_vote
 ?>
 <div class="utlc-page">
 	<div class="utlc-content">
+		<?php do_action( 'utlc_home_before_feed', $view ); ?>
 		<?php UTLC_Router::render( 'parts/sort-bar', array( 'view' => $view, 'base_url' => $base_url ) ); ?>
 		<div class="utlc-feed">
 			<?php if ( $feed['posts'] ) : ?>
