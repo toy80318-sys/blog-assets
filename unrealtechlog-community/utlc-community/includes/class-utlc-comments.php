@@ -319,6 +319,9 @@ class UTLC_Comments {
 		if ( ! $post || 'publish' !== $post->post_status || ! comments_open( $post ) ) {
 			wp_send_json_error( array( 'message' => '댓글을 달 수 없는 글입니다.' ), 400 );
 		}
+		if ( class_exists( 'UTLC_Levels' ) && ! UTLC_Levels::can_read( $post ) ) {
+			wp_send_json_error( array( 'message' => '등급이 부족해 이 글에는 댓글을 달 수 없습니다.' ), 403 );
+		}
 		if ( $parent ) {
 			$pc = get_comment( $parent );
 			if ( ! $pc || (int) $pc->comment_post_ID !== $post_id || '1' !== (string) $pc->comment_approved || '1' === (string) get_comment_meta( $parent, '_utlc_deleted', true ) ) {

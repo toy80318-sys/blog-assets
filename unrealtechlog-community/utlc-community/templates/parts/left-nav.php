@@ -29,6 +29,7 @@ $is_home = 'home' === $view['route'];
 	<?php endif; ?>
 
 	<div class="utlc-nav__heading">바로가기</div>
+	<a class="utlc-nav__item<?php echo 'apply' === $view['route'] ? ' is-active' : ''; ?>" href="<?php echo esc_url( home_url( '/apply/' ) ); ?>"><span class="utlc-nav__icon">🙋</span>실무 참여 신청</a>
 	<a class="utlc-nav__item" href="<?php echo esc_url( home_url( '/' ) ); ?>"><span class="utlc-nav__icon">📘</span><?php echo esc_html( get_bloginfo( 'name' ) ); ?></a>
 	<?php if ( is_user_logged_in() ) : ?>
 		<a class="utlc-nav__item" href="<?php echo esc_url( function_exists( 'utlc_user_url' ) ? utlc_user_url( get_current_user_id() ) : home_url( '/' ) ); ?>"><span class="utlc-nav__icon">👤</span>내 프로필</a>

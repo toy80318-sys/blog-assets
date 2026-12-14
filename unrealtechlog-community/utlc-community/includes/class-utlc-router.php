@@ -49,6 +49,7 @@ class UTLC_Router {
 		add_rewrite_rule( '^community/?$', 'index.php?utlc_route=home', 'top' );
 		add_rewrite_rule( '^login/?$', 'index.php?utlc_route=login', 'top' );
 		add_rewrite_rule( '^join/?$', 'index.php?utlc_route=join', 'top' );
+		add_rewrite_rule( '^apply/?$', 'index.php?utlc_route=apply', 'top' );
 		add_rewrite_rule( '^u/([^/]+)/?$', 'index.php?utlc_route=profile&utlc_user=$matches[1]', 'top' );
 		add_rewrite_rule( '^checkout/([A-Za-z0-9_-]+)/?$', 'index.php?utlc_route=order&utlc_order=$matches[1]', 'top' );
 		add_rewrite_rule( '^utlc-pay/([a-z0-9_]+)/(success|fail)/?$', 'index.php?utlc_route=pay&utlc_gateway=$matches[1]&utlc_result=$matches[2]', 'top' );
@@ -101,6 +102,7 @@ class UTLC_Router {
 				case 'communities':
 				case 'login':
 				case 'join':
+				case 'apply':
 				case 'order':
 				case 'download':
 				case 'pay':
@@ -131,10 +133,11 @@ class UTLC_Router {
 						$v['route'] = 'profile';
 						$v['user']  = $user;
 						$tab        = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : 'posts';
-						$allowed    = array( 'posts', 'comments', 'listings' );
+						$allowed    = array( 'posts', 'portfolio', 'comments', 'listings' );
 						if ( is_user_logged_in() && get_current_user_id() === (int) $user->ID ) {
 							$allowed[] = 'purchases';
 							$allowed[] = 'sales';
+							$allowed[] = 'applications';
 						}
 						$v['tab'] = in_array( $tab, $allowed, true ) ? $tab : 'posts';
 					} else {
@@ -162,7 +165,7 @@ class UTLC_Router {
 		}
 
 		$v['noindex'] = in_array( $v['route'], array( 'submit', 'login', 'join', 'order', 'notfound' ), true )
-			|| ( 'profile' === $v['route'] && in_array( $v['tab'], array( 'purchases', 'sales' ), true ) )
+			|| ( 'profile' === $v['route'] && in_array( $v['tab'], array( 'purchases', 'sales', 'applications' ), true ) )
 			|| ( '' !== $v['route'] && '' !== $v['q'] );
 
 		$v['title'] = self::compute_title( $v );
@@ -184,6 +187,8 @@ class UTLC_Router {
 				return $v['edit_post'] ? '글 수정' : ( $v['board'] ? '글쓰기 - r/' . $v['board']->slug : '글쓰기' );
 			case 'communities':
 				return '게시판 목록';
+			case 'apply':
+				return '실무 참여 신청';
 			case 'profile':
 				return $v['user'] ? $v['user']->display_name . ' (u/' . $v['user']->user_nicename . ')' : '프로필';
 			case 'login':
@@ -250,7 +255,7 @@ class UTLC_Router {
 				nocache_headers();
 				break;
 		}
-		if ( in_array( $v['route'], array( 'submit', 'login', 'join', 'order', 'download', 'pay' ), true ) || ( 'profile' === $v['route'] && in_array( $v['tab'], array( 'purchases', 'sales' ), true ) ) ) {
+		if ( in_array( $v['route'], array( 'submit', 'login', 'join', 'order', 'download', 'pay' ), true ) || ( 'profile' === $v['route'] && in_array( $v['tab'], array( 'purchases', 'sales', 'applications' ), true ) ) ) {
 			// Page caches (WP Super Cache, W3TC, LiteSpeed) must never store these per-user pages.
 			if ( ! defined( 'DONOTCACHEPAGE' ) ) {
 				define( 'DONOTCACHEPAGE', true );
@@ -281,7 +286,7 @@ class UTLC_Router {
 			return $preempt;
 		}
 		$route = (string) get_query_var( 'utlc_route' );
-		if ( in_array( $route, array( 'home', 'communities', 'login', 'join', 'order', 'submit', 'download', 'pay' ), true ) ) {
+		if ( in_array( $route, array( 'home', 'communities', 'login', 'join', 'apply', 'order', 'submit', 'download', 'pay' ), true ) ) {
 			status_header( 200 );
 			return true;
 		}

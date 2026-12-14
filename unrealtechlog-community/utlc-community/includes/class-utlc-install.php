@@ -149,6 +149,23 @@ class UTLC_Install {
   KEY seller (seller_id,status)
 ) $charset;";
 
+		$sql[] = "CREATE TABLE {$p}utlc_applications (
+  id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+  post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  applicant_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  owner_id bigint(20) unsigned NOT NULL DEFAULT 0,
+  name varchar(100) NOT NULL DEFAULT '',
+  contact varchar(200) NOT NULL DEFAULT '',
+  portfolio varchar(500) NOT NULL DEFAULT '',
+  message text NULL,
+  status varchar(20) NOT NULL DEFAULT 'received',
+  created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY  (id),
+  KEY post (post_id),
+  KEY applicant (applicant_id),
+  KEY owner (owner_id)
+) $charset;";
+
 		foreach ( $sql as $q ) {
 			dbDelta( $q );
 		}
@@ -204,6 +221,67 @@ class UTLC_Install {
 				'rules'  => "언리얼테크로그 공식 글이 올라오는 게시판입니다.\n댓글로 자유롭게 의견을 남겨 주세요.",
 				'order'  => 4,
 			),
+			array(
+				'slug'   => 'jobs',
+				'name'   => '채용 공고',
+				'desc'   => '게임·영상·CG 분야 채용과 외주 공고를 올리고 바로 지원받는 게시판입니다.',
+				'type'   => 'recruit',
+				'icon'   => '💼',
+				'color'  => '#7b61ff',
+				'perm'   => 'members',
+				'flairs' => '정규직,계약직,프리랜서,인턴',
+				'rules'  => "회사·팀 이름과 마감일을 꼭 적어 주세요.\n허위·과장 공고는 삭제됩니다.\n지원자 개인정보는 채용 목적으로만 사용해 주세요.",
+				'order'  => 5,
+			),
+			array(
+				'slug'   => 'projects',
+				'name'   => '실무 참여',
+				'desc'   => '실제 프로젝트에 참여할 사람을 모집하고 신청받는 게시판입니다.',
+				'type'   => 'recruit',
+				'icon'   => '🛠️',
+				'color'  => '#e8590c',
+				'perm'   => 'members',
+				'flairs' => '시네마틱,게임,광고,AI영상,스터디',
+				'rules'  => "프로젝트 내용, 기간, 보상(유무)을 적어 주세요.\n참여자 선정 결과는 프로필의 지원 현황에서 알려 주세요.",
+				'order'  => 6,
+			),
+			array(
+				'slug'   => 'portfolio',
+				'name'   => '포트폴리오',
+				'desc'   => '내 작업물을 올리고 피드백을 받는 게시판입니다. 프로필의 포트폴리오 탭에도 모입니다.',
+				'type'   => 'general',
+				'icon'   => '🎨',
+				'color'  => '#d6336c',
+				'perm'   => 'members',
+				'flairs' => '시네마틱,환경,캐릭터,라이팅,VFX,AI',
+				'rules'  => "본인이 만든 작업만 올려 주세요.\n사용한 툴과 제작 기간을 적으면 피드백이 쉬워집니다.",
+				'order'  => 7,
+			),
+			array(
+				'slug'   => 'ai',
+				'name'   => 'AI 창작',
+				'desc'   => 'AI로 만든 영상·이미지·게임·사이트를 공유하는 게시판입니다. 링크 글로 결과물을 바로 보여 주세요.',
+				'type'   => 'general',
+				'icon'   => '🤖',
+				'color'  => '#0ca678',
+				'perm'   => 'members',
+				'flairs' => '콘텐츠,게임,사이트,영상,이미지,툴',
+				'rules'  => "사용한 AI 도구와 프롬프트·워크플로를 함께 적어 주세요.\n타인의 저작물을 무단으로 쓴 결과물은 올리지 마세요.",
+				'order'  => 8,
+			),
+			array(
+				'slug'   => 'global',
+				'name'   => '해외 사례 분석',
+				'desc'   => '해외 게임·시네마틱·AI 사례를 소개하고 분석하는 게시판입니다. 본문은 일반 등급 이상 회원에게 공개됩니다.',
+				'type'   => 'general',
+				'icon'   => '🌍',
+				'color'  => '#1971c2',
+				'perm'   => 'members',
+				'flairs' => '게임,시네마틱,AI,광고,기술',
+				'rules'  => "원문 출처 링크를 꼭 남겨 주세요.\n요약 → 기술 포인트 → 우리에게 주는 시사점 순으로 정리하면 좋아요.",
+				'order'  => 9,
+				'read'   => 2,
+			),
 		);
 	}
 
@@ -231,6 +309,8 @@ class UTLC_Install {
 				'utlc_post_perm'    => $b['perm'],
 				'utlc_order'        => $b['order'],
 				'utlc_member_count' => 0,
+				'utlc_read_level'   => isset( $b['read'] ) ? (int) $b['read'] : 0,
+				'utlc_write_level'  => 0,
 			);
 			foreach ( $meta as $k => $v ) {
 				if ( ! metadata_exists( 'term', $term_id, $k ) ) {

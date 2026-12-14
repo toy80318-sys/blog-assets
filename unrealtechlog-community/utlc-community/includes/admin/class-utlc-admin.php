@@ -1082,6 +1082,7 @@ class UTLC_Admin {
 		$defaults = array(
 			'utlc_type' => 'general', 'utlc_icon' => '', 'utlc_color' => '#ff4500', 'utlc_rules' => '',
 			'utlc_flairs' => '', 'utlc_post_perm' => 'members', 'utlc_order' => 0,
+			'utlc_read_level' => 0, 'utlc_write_level' => 0,
 		);
 		if ( ! $term_id ) {
 			return $defaults;
@@ -1096,7 +1097,7 @@ class UTLC_Admin {
 	}
 
 	protected static function board_field_list( $v ) {
-		$types = array( 'general' => '일반', 'market' => '마켓', 'official' => '공식' );
+		$types = array( 'general' => '일반', 'market' => '마켓', 'official' => '공식', 'recruit' => '모집·지원 (채용·실무참여)' );
 		$perms = array( 'members' => '회원 모두', 'admins' => '관리자만' );
 		$f     = array();
 		$o     = '';
@@ -1113,6 +1114,16 @@ class UTLC_Admin {
 			$o .= '<option value="' . esc_attr( $k ) . '"' . selected( $v['utlc_post_perm'], $k, false ) . '>' . esc_html( $l ) . '</option>';
 		}
 		$f['utlc_post_perm'] = array( '글쓰기 권한', '<select name="utlc_post_perm" id="utlc_post_perm">' . $o . '</select>', '' );
+		$lv_opts = function ( $cur ) {
+			$o = '<option value="0"' . selected( (int) $cur, 0, false ) . '>제한 없음</option>';
+			$names = class_exists( 'UTLC_Levels' ) ? UTLC_Levels::levels() : array();
+			foreach ( $names as $lv => $l ) {
+				$o .= '<option value="' . (int) $lv . '"' . selected( (int) $cur, (int) $lv, false ) . '>' . esc_html( 'Lv.' . $lv . ' ' . $l['name'] . ' 이상' ) . '</option>';
+			}
+			return $o;
+		};
+		$f['utlc_read_level']  = array( '본문 열람 등급', '<select name="utlc_read_level" id="utlc_read_level">' . $lv_opts( $v['utlc_read_level'] ) . '</select>', '이 등급보다 낮은 회원과 비회원은 글 제목만 볼 수 있습니다. 글마다 더 높은 등급을 따로 정할 수도 있습니다.' );
+		$f['utlc_write_level'] = array( '글쓰기 등급', '<select name="utlc_write_level" id="utlc_write_level">' . $lv_opts( $v['utlc_write_level'] ) . '</select>', '' );
 		$f['utlc_order'] = array( '정렬 순서', '<input type="number" name="utlc_order" id="utlc_order" value="' . esc_attr( (int) $v['utlc_order'] ) . '" class="small-text">', '작은 숫자가 먼저 표시됩니다.' );
 		return $f;
 	}
@@ -1149,7 +1160,7 @@ class UTLC_Admin {
 			return;
 		}
 		$p    = wp_unslash( $_POST );
-		$type = isset( $p['utlc_type'] ) && in_array( $p['utlc_type'], array( 'general', 'market', 'official' ), true ) ? $p['utlc_type'] : 'general';
+		$type = isset( $p['utlc_type'] ) && in_array( $p['utlc_type'], array( 'general', 'market', 'official', 'recruit' ), true ) ? $p['utlc_type'] : 'general';
 		$perm = isset( $p['utlc_post_perm'] ) && in_array( $p['utlc_post_perm'], array( 'members', 'admins' ), true ) ? $p['utlc_post_perm'] : 'members';
 		$icon = isset( $p['utlc_icon'] ) ? sanitize_text_field( $p['utlc_icon'] ) : '';
 		$icon = function_exists( 'mb_substr' ) ? mb_substr( $icon, 0, 8 ) : substr( $icon, 0, 16 );
@@ -1163,6 +1174,8 @@ class UTLC_Admin {
 		update_term_meta( $term_id, 'utlc_flairs', $flairs );
 		update_term_meta( $term_id, 'utlc_post_perm', $perm );
 		update_term_meta( $term_id, 'utlc_order', isset( $p['utlc_order'] ) ? (int) $p['utlc_order'] : 0 );
+		update_term_meta( $term_id, 'utlc_read_level', isset( $p['utlc_read_level'] ) ? max( 0, min( 5, (int) $p['utlc_read_level'] ) ) : 0 );
+		update_term_meta( $term_id, 'utlc_write_level', isset( $p['utlc_write_level'] ) ? max( 0, min( 5, (int) $p['utlc_write_level'] ) ) : 0 );
 	}
 
 	public static function board_columns( $cols ) {
@@ -1216,6 +1229,22 @@ class UTLC_Admin {
 					<p class="description">카르마: <?php echo esc_html( number_format( (int) get_user_meta( $user->ID, '_utlc_karma', true ) ) ); ?></p>
 				</td>
 			</tr>
+			<?php if ( class_exists( 'UTLC_Levels' ) ) :
+				$cur_lv = (int) get_user_meta( $user->ID, '_utlc_level', true );
+				?>
+			<tr>
+				<th scope="row"><label for="utlc_level">회원 등급</label></th>
+				<td>
+					<select name="utlc_level" id="utlc_level">
+						<option value="0" <?php selected( $cur_lv, 0 ); ?>><?php echo esc_html( '자동 (활동 기준: 현재 Lv.' . UTLC_Levels::auto_level( $user->ID ) . ')' ); ?></option>
+						<?php foreach ( UTLC_Levels::levels() as $lv => $l ) : ?>
+							<option value="<?php echo esc_attr( $lv ); ?>" <?php selected( $cur_lv, (int) $lv ); ?>><?php echo esc_html( 'Lv.' . $lv . ' ' . $l['name'] ); ?></option>
+						<?php endforeach; ?>
+					</select>
+					<p class="description">직접 정하면 활동과 관계없이 이 등급이 적용됩니다. 관리자·편집자는 항상 Lv.5 운영진입니다.</p>
+				</td>
+			</tr>
+			<?php endif; ?>
 		</table>
 		<?php
 	}
@@ -1226,6 +1255,12 @@ class UTLC_Admin {
 		}
 		if ( ! isset( $_POST['utlc_user_ban_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['utlc_user_ban_nonce'] ) ), 'utlc_user_ban' ) ) {
 			return;
+		}
+		$lv = isset( $_POST['utlc_level'] ) ? max( 0, min( 5, absint( $_POST['utlc_level'] ) ) ) : 0;
+		if ( $lv > 0 ) {
+			update_user_meta( $user_id, '_utlc_level', $lv );
+		} else {
+			delete_user_meta( $user_id, '_utlc_level' );
 		}
 		if ( ! empty( $_POST['utlc_banned'] ) && (int) $user_id !== get_current_user_id() ) {
 			update_user_meta( $user_id, '_utlc_banned', '1' );

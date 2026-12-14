@@ -424,3 +424,31 @@ body.utlc-body > header:not(.utlc-topbar), body.utlc-body #masthead, body.utlc-b
 .utlc-app .utlc-side-card__hero { display: block; width: 100%; aspect-ratio: 1200 / 630; object-fit: cover; border-radius: var(--utlc-radius) var(--utlc-radius) 0 0; }
 .utlc-app .utlc-post-card__thumb--fallback { opacity: .9; }
 .utlc-app .utlc-board-card__banner { display: block; width: calc(100% + 32px); margin: -16px -16px 12px; aspect-ratio: 1200 / 400; object-fit: cover; border-radius: var(--utlc-radius) var(--utlc-radius) 0 0; }
+
+/* ---------- Levels, locked posts, recruiting ---------- */
+.utlc-level { display: inline-flex; align-items: center; gap: 2px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; background: var(--utlc-bg); border: 1px solid var(--utlc-border); color: var(--utlc-text); white-space: nowrap; }
+.utlc-level--3 { border-color: #f59f00; }
+.utlc-level--4 { border-color: #e8590c; background: rgba(232, 89, 12, .08); }
+.utlc-level--5 { border-color: #1971c2; background: rgba(25, 113, 194, .08); }
+.utlc-level-next { margin-top: 4px; font-size: 12px; }
+.utlc-badge--lock { background: rgba(25, 113, 194, .1); color: #1971c2; }
+.utlc-app .utlc-locked { margin: 16px 0; padding: 28px 20px; text-align: center; border: 1px dashed var(--utlc-border); border-radius: var(--utlc-radius); background: var(--utlc-bg); display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.utlc-app .utlc-locked__icon { font-size: 32px; }
+.utlc-app .utlc-locked__title { font-weight: 700; margin: 0; }
+.utlc-app .utlc-locked__actions { display: flex; gap: 8px; margin-top: 6px; }
+.utlc-recruit-chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 4px 0; }
+.utlc-app .utlc-recruit-box { padding: 16px 18px; margin: 16px 0; display: flex; flex-direction: column; gap: 12px; }
+.utlc-app .utlc-recruit-fields { border: 1px solid var(--utlc-border); border-radius: var(--utlc-radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.utlc-app .utlc-recruit-fields legend { font-weight: 700; padding: 0 6px; }
+.utlc-app .utlc-grid--2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.utlc-app .utlc-apply-form { display: flex; flex-direction: column; gap: 12px; }
+.utlc-app .utlc-apply-form__title { font-size: 17px; margin: 0; }
+.utlc-app .utlc-apply-page { display: flex; flex-direction: column; gap: 12px; }
+.utlc-app .utlc-apply-page h1 { font-size: 22px; margin: 0; }
+.utlc-app .utlc-apply-page__steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+.utlc-app .utlc-section-title { font-size: 16px; margin: 8px 0; }
+.utlc-app .utlc-app-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
+.utlc-app .utlc-app-item { border: 1px solid var(--utlc-border); border-radius: var(--utlc-radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }
+.utlc-app .utlc-app-item__msg { margin: 0; white-space: normal; }
+.utlc-app .utlc-app-item__status { display: flex; gap: 8px; align-items: center; }
+.utlc-app .utlc-app-item__status .utlc-select { width: auto; }

@@ -41,6 +41,7 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 				<?php if ( $author ) : ?>
 					<?php echo function_exists( 'utlc_avatar' ) ? utlc_avatar( $author->ID, 20 ) : ''; // phpcs:ignore ?>
 					<a href="<?php echo esc_url( function_exists( 'utlc_user_url' ) ? utlc_user_url( $author ) : '#' ); ?>">u/<?php echo esc_html( $author->user_nicename ); ?></a>
+					<?php echo class_exists( 'UTLC_Levels' ) ? UTLC_Levels::badge( $author->ID, false ) : ''; // phpcs:ignore -- escaped in badge() ?>
 					<span aria-hidden="true">·</span>
 				<?php endif; ?>
 				<time datetime="<?php echo esc_attr( mysql2date( 'c', $post->post_date_gmt, false ) ); ?>"><?php echo esc_html( function_exists( 'utlc_time_ago' ) ? utlc_time_ago( $post->post_date_gmt ) : get_the_date( '', $post ) ); ?></time>
@@ -53,6 +54,10 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 				<?php echo esc_html( $post->post_title ); ?>
 			</h1>
 
+			<?php $utlc_locked = class_exists( 'UTLC_Levels' ) && ! UTLC_Levels::can_read( $post ); ?>
+			<?php if ( $utlc_locked ) : ?>
+				<?php echo UTLC_Levels::locked_box( $post ); // phpcs:ignore -- escaped in locked_box() ?>
+			<?php else : ?>
 			<?php if ( 'link' === $kind && '' !== $link ) : ?>
 				<?php if ( $yt ) : ?>
 					<div class="utlc-embed"><iframe src="<?php echo esc_url( 'https://www.youtube-nocookie.com/embed/' . rawurlencode( $yt ) ); ?>" title="YouTube" loading="lazy" allowfullscreen allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture"></iframe></div>
@@ -90,6 +95,8 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 			<?php if ( 'model' === $kind && class_exists( 'UTLC_Market' ) && method_exists( 'UTLC_Market', 'render_box' ) ) : ?>
 				<?php echo UTLC_Market::render_box( $post ); // phpcs:ignore -- escaped by D ?>
 			<?php endif; ?>
+			<?php echo class_exists( 'UTLC_Recruit' ) ? UTLC_Recruit::render_box( $post ) : ''; // phpcs:ignore -- escaped by UTLC_Recruit ?>
+			<?php endif; ?>
 
 			<div class="utlc-single__actions">
 				<?php UTLC_Router::render( 'parts/vote', array( 'type' => 'post', 'id' => $post->ID, 'score' => $score, 'user_vote' => $user_vote, 'horizontal' => true ) ); ?>
@@ -107,7 +114,7 @@ $yt         = ( '' !== $link && class_exists( 'UTLC_Content' ) && method_exists(
 
 		<?php
 		// UTLC_Comments::render() outputs its own <section id="comments" class="utlc-comments utlc-card">.
-		if ( class_exists( 'UTLC_Comments' ) && method_exists( 'UTLC_Comments', 'render' ) ) {
+		if ( empty( $utlc_locked ) && class_exists( 'UTLC_Comments' ) && method_exists( 'UTLC_Comments', 'render' ) ) {
 			echo UTLC_Comments::render( $post ); // phpcs:ignore -- escaped by UTLC_Comments
 		}
 		?>

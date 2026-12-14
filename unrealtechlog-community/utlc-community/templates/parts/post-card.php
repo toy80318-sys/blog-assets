@@ -36,6 +36,15 @@ if ( ! $thumb ) {
 	}
 }
 $icon = ( $board && method_exists( 'UTLC_Core', 'board_meta' ) ) ? UTLC_Core::board_meta( $board, 'utlc_icon' ) : '';
+
+// Level-gated posts show only the title (and a lock badge) to members below the required level.
+$need_level = class_exists( 'UTLC_Levels' ) ? UTLC_Levels::required_level( $post ) : 0;
+$locked     = $need_level > 0 && ! UTLC_Levels::can_read( $post );
+if ( $locked ) {
+	$excerpt_html = '';
+	$thumb        = '';
+	$link         = '';
+}
 ?>
 <article class="utlc-card utlc-post-card<?php echo $pinned ? ' is-pinned' : ''; ?>">
 	<div class="utlc-post-card__vote">
@@ -49,16 +58,19 @@ $icon = ( $board && method_exists( 'UTLC_Core', 'board_meta' ) ) ? UTLC_Core::bo
 			<?php endif; ?>
 			<?php if ( $author ) : ?>
 				<a href="<?php echo esc_url( function_exists( 'utlc_user_url' ) ? utlc_user_url( $author ) : '#' ); ?>">u/<?php echo esc_html( $author->user_nicename ); ?></a>
+				<?php echo class_exists( 'UTLC_Levels' ) ? UTLC_Levels::badge( $author->ID, false ) : ''; // phpcs:ignore -- escaped in badge() ?>
 				<span aria-hidden="true">·</span>
 			<?php endif; ?>
 			<time datetime="<?php echo esc_attr( mysql2date( 'c', $post->post_date_gmt, false ) ); ?>"><?php echo esc_html( $ago ); ?></time>
 			<?php if ( $pinned ) : ?><span class="utlc-badge utlc-badge--pin">📌 고정</span><?php endif; ?>
+			<?php if ( $need_level > 0 ) : ?><span class="utlc-badge utlc-badge--lock" title="<?php echo esc_attr( 'Lv.' . $need_level . ' 이상 열람' ); ?>"><?php echo esc_html( ( $locked ? '🔒' : '🔓' ) . ' Lv.' . $need_level . '+' ); ?></span><?php endif; ?>
 			<?php if ( 'publish' !== $post->post_status ) : ?><span class="utlc-badge"><?php echo esc_html( 'pending' === $post->post_status ? '심사 중' : $post->post_status ); ?></span><?php endif; ?>
 		</div>
 		<h2 class="utlc-post-card__title">
 			<?php if ( '' !== $flair ) : ?><span class="utlc-badge utlc-badge--flair"><?php echo esc_html( $flair ); ?></span><?php endif; ?>
 			<a href="<?php echo esc_url( $url ); ?>"><?php echo esc_html( $post->post_title ); ?></a>
 		</h2>
+		<?php echo class_exists( 'UTLC_Recruit' ) ? UTLC_Recruit::card_chips( $post ) : ''; // phpcs:ignore -- escaped in card_chips() ?>
 		<?php if ( 'model' === $kind && class_exists( 'UTLC_Market' ) && method_exists( 'UTLC_Market', 'price_badge' ) ) : ?>
 			<div class="utlc-post-card__price"><?php echo wp_kses_post( UTLC_Market::price_badge( $post ) ); ?></div>
 		<?php endif; ?>

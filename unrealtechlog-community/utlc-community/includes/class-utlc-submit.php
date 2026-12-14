@@ -205,6 +205,8 @@ class UTLC_Submit {
 					<?php do_action( 'utlc_submit_model_fields', $edit_post ); ?>
 				</div>
 
+				<?php do_action( 'utlc_submit_extra_fields', $board, $edit_post ); ?>
+
 				<div class="utlc-field">
 					<label for="utlc_flair">말머리</label>
 					<select class="utlc-select" id="utlc_flair" name="utlc_flair" data-utlc-flair-select data-current="<?php echo esc_attr( $flair ); ?>">
@@ -505,6 +507,8 @@ class UTLC_Submit {
 				self::fail( $saved->get_error_message(), $back );
 			}
 		}
+
+		do_action( 'utlc_after_save_post', $post_id, $board, $is_edit );
 
 		if ( ! $is_edit && class_exists( 'UTLC_Core' ) && method_exists( 'UTLC_Core', 'vote' ) ) {
 			UTLC_Core::vote( $uid, 'post', $post_id, 1 );

@@ -215,6 +215,9 @@ class UTLC_Core {
 		if ( 'admins' === self::board_meta( $term, 'utlc_post_perm' ) ) {
 			return user_can( $user_id, 'edit_others_posts' );
 		}
+		if ( class_exists( 'UTLC_Levels' ) && ! UTLC_Levels::can_write( $user_id, $term ) ) {
+			return false;
+		}
 		return true;
 	}
 
