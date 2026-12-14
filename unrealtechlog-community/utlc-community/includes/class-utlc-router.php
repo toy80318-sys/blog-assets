@@ -250,6 +250,11 @@ class UTLC_Router {
 					exit;
 				}
 				break;
+			case 'apply':
+				// The standalone 실무 참여 신청 page is retired: each project post has its own private apply form.
+				$pb = class_exists( 'UTLC_Core' ) ? UTLC_Core::board( 'projects' ) : null;
+				wp_safe_redirect( $pb && function_exists( 'utlc_board_url' ) ? utlc_board_url( $pb ) : self::community_url(), 301 );
+				exit;
 			case 'notfound':
 				status_header( 404 );
 				nocache_headers();

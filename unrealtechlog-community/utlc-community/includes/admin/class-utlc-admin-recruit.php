@@ -80,13 +80,13 @@ class UTLC_Admin_Recruit {
 		<div class="wrap">
 			<h1 class="wp-heading-inline">지원서 관리</h1>
 			<a class="page-title-action" href="<?php echo esc_url( $csv ); ?>">CSV 내려받기</a>
-			<p class="description">채용 공고·실무 참여 글에 들어온 지원서와 <a href="<?php echo esc_url( home_url( '/apply/' ) ); ?>" target="_blank">/apply/</a> 실무 참여 신청서를 모두 모아 봅니다. 지원자 개인정보는 모집 목적으로만 사용하세요.</p>
+			<p class="description">구인공고·실무 프로젝트 글마다 들어온 비공개 신청서를 모아 봅니다. 신청서는 해당 글쓴이와 운영진만 볼 수 있습니다. 지원자 개인정보는 모집 목적으로만 사용하세요.</p>
 			<?php if ( ! empty( $_GET['updated'] ) ) : // phpcs:ignore ?>
 				<div class="notice notice-success is-dismissible"><p>상태를 바꿨습니다.</p></div>
 			<?php endif; ?>
 			<ul class="subsubsub">
 				<li><a href="<?php echo esc_url( $base ); ?>"<?php echo ( '' === $status && '' === $source ) ? ' class="current"' : ''; ?>>전체</a> |</li>
-				<li><a href="<?php echo esc_url( add_query_arg( 'source', 'apply', $base ) ); ?>"<?php echo 'apply' === $source ? ' class="current"' : ''; ?>>실무 참여 신청(/apply/)</a> |</li>
+				<li><a href="<?php echo esc_url( add_query_arg( 'source', 'apply', $base ) ); ?>"<?php echo 'apply' === $source ? ' class="current"' : ''; ?>>예전 공통 신청</a> |</li>
 				<li><a href="<?php echo esc_url( add_query_arg( 'source', 'post', $base ) ); ?>"<?php echo 'post' === $source ? ' class="current"' : ''; ?>>공고 지원</a> |</li>
 				<?php
 				$i = 0;

@@ -443,9 +443,17 @@ body.utlc-body > header:not(.utlc-topbar), body.utlc-body #masthead, body.utlc-b
 .utlc-app .utlc-grid--2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 .utlc-app .utlc-apply-form { display: flex; flex-direction: column; gap: 12px; }
 .utlc-app .utlc-apply-form__title { font-size: 17px; margin: 0; }
-.utlc-app .utlc-apply-page { display: flex; flex-direction: column; gap: 12px; }
-.utlc-app .utlc-apply-page h1 { font-size: 22px; margin: 0; }
-.utlc-app .utlc-apply-page__steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 4px; }
+/* Per-post private application */
+.utlc-app .utlc-apply { display: flex; flex-direction: column; gap: 12px; }
+.utlc-app .utlc-apply > summary { list-style: none; cursor: pointer; align-self: flex-start; }
+.utlc-app .utlc-apply > summary::-webkit-details-marker { display: none; }
+.utlc-app .utlc-apply[open] > summary { opacity: .75; }
+.utlc-app .utlc-apply[open] .utlc-apply-form { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--utlc-border); }
+.utlc-app .utlc-apply__lock { margin: 0; padding: 8px 12px; border-radius: var(--utlc-radius); background: rgba(255,69,0,.07); font-size: 13px; line-height: 1.5; }
+.utlc-app .utlc-apply__withdraw { display: inline; }
+.utlc-app .utlc-apply-cta { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; margin: 0 0 14px; padding: 10px 14px; border: 1px solid var(--utlc-accent, #ff4500); border-radius: var(--utlc-radius); color: inherit; text-decoration: none; font-weight: 700; }
+.utlc-app .utlc-apply-cta:hover { background: rgba(255,69,0,.06); }
+.utlc-app .utlc-apply-cta small { font-weight: 400; opacity: .75; }
 .utlc-app .utlc-section-title { font-size: 16px; margin: 8px 0; }
 .utlc-app .utlc-app-list { display: flex; flex-direction: column; gap: 10px; margin-bottom: 18px; }
 .utlc-app .utlc-app-item { border: 1px solid var(--utlc-border); border-radius: var(--utlc-radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; }

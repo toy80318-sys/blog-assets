@@ -4,8 +4,9 @@
  *
  * - Boards of type "recruit" get extra post fields: 회사·팀, 근무 형태, 지역, 보수, 마감일.
  * - Each recruit post shows an apply box; applications go to {prefix}utlc_applications.
- * - /apply/ is a standalone 실무참여 신청 page (application with post_id 0, for the site operator).
- * - Applicants see their applications on their profile; post authors see who applied to their posts.
+ * - Applications are private: only the post author and moderators see them (and who applied).
+ *   There is no public applicant count. The old standalone /apply/ page now redirects to r/projects.
+ * - Applicants see (and can withdraw) their applications on their profile; post authors see who applied.
  */
 if ( ! defined( 'ABSPATH' ) ) exit;
 
@@ -24,6 +25,34 @@ class UTLC_Recruit {
 		add_action( 'admin_post_utlc_apply', array( __CLASS__, 'handle_apply' ) );
 		add_action( 'admin_post_nopriv_utlc_apply', array( __CLASS__, 'handle_apply_nopriv' ) );
 		add_action( 'admin_post_utlc_application_status', array( __CLASS__, 'handle_status' ) );
+		add_action( 'admin_post_utlc_application_withdraw', array( __CLASS__, 'handle_withdraw' ) );
+		add_action( 'utlc_single_before_body', array( __CLASS__, 'render_cta' ), 5 );
+	}
+
+	/** Posts on r/projects are "참여 신청"; everything else (r/jobs) is "지원". */
+	public static function is_project_post( $post_id ) {
+		$b = class_exists( 'UTLC_Core' ) ? UTLC_Core::post_board( get_post( $post_id ) ) : null;
+		return ( $b && 'projects' === $b->slug ) || '실무 프로젝트' === self::meta( $post_id, 'job_type' );
+	}
+
+	public static function verb( $post_id ) {
+		return self::is_project_post( $post_id ) ? '참여 신청' : '지원';
+	}
+
+	/** True when this post takes applications on our site right now. */
+	public static function accepts_applications( $post ) {
+		$post = get_post( $post );
+		return $post && self::is_recruit_post( $post ) && '' === self::meta( $post->ID, 'source' ) && ! self::is_closed( $post->ID );
+	}
+
+	/** Small call-to-action above the body that jumps to the private form. */
+	public static function render_cta( $post ) {
+		$post = get_post( $post );
+		if ( ! self::accepts_applications( $post ) || (int) $post->post_author === get_current_user_id() ) {
+			return;
+		}
+		$verb = self::verb( $post->ID );
+		echo '<a class="utlc-apply-cta" href="#utlc-apply" data-utlc-apply-open><span>🙋 이 글에 ' . esc_html( $verb ) . '하기</span><small>🔒 비공개 · 글쓴이와 운영진만 봅니다</small></a>';
 	}
 
 	public static function table() {
@@ -210,25 +239,36 @@ class UTLC_Recruit {
 		return $html;
 	}
 
-	/** Apply form or status. $post_id 0 = general 실무참여 신청 (/apply/). */
+	/** Private apply form (or the viewer's application status) for one recruit post. */
 	public static function apply_box( $post_id, $owner_id = 0 ) {
-		$uid = get_current_user_id();
-		$out = '';
-		if ( $post_id && self::is_closed( $post_id ) ) {
+		$post_id = (int) $post_id;
+		if ( ! $post_id ) {
+			return ''; // The old standalone /apply/ form is retired.
+		}
+		$verb    = self::verb( $post_id );
+		$project = self::is_project_post( $post_id );
+		$lock    = '<p class="utlc-apply__lock">🔒 <strong>비공개 ' . esc_html( $verb ) . '</strong> — 내용은 글쓴이와 운영진만 볼 수 있고, 다른 회원에게는 ' . esc_html( $verb ) . ' 여부도 보이지 않습니다.</p>';
+		if ( self::is_closed( $post_id ) ) {
 			return '<div class="utlc-alert utlc-alert--info">모집이 마감되었습니다.</div>';
 		}
+		$uid = get_current_user_id();
 		if ( ! $uid ) {
-			$here  = $post_id ? get_permalink( $post_id ) : home_url( '/apply/' );
+			$here  = get_permalink( $post_id ) . '#utlc-apply';
 			$login = function_exists( 'utlc_login_url' ) ? utlc_login_url( $here ) : wp_login_url( $here );
-			return '<div class="utlc-alert utlc-alert--info">지원하려면 <a href="' . esc_url( $login ) . '">로그인</a>이 필요합니다.</div>';
+			return '<div class="utlc-apply" id="utlc-apply">' . $lock . '<a class="utlc-btn utlc-btn--primary" href="' . esc_url( $login ) . '">로그인하고 ' . esc_html( $verb ) . '하기</a></div>';
 		}
-		if ( $post_id && $owner_id === $uid ) {
+		if ( $owner_id === $uid ) {
 			$url = function_exists( 'utlc_user_url' ) ? add_query_arg( 'tab', 'applications', utlc_user_url( $uid ) ) : '#';
-			return '<div class="utlc-alert utlc-alert--info">내가 올린 모집 글입니다. <a href="' . esc_url( $url ) . '">받은 지원서 보기</a> (' . (int) self::count_for_post( $post_id ) . '건)</div>';
+			return '<div class="utlc-alert utlc-alert--info" id="utlc-apply">🔒 내가 올린 모집 글입니다. 받은 ' . esc_html( $verb ) . ' <strong>' . (int) self::count_for_post( $post_id ) . '건</strong> · <a href="' . esc_url( $url ) . '">신청서 보기</a> (나와 운영진만 볼 수 있어요)</div>';
 		}
 		$mine = self::find( $post_id, $uid );
-		if ( $mine && $post_id ) {
-			return '<div class="utlc-alert utlc-alert--success">' . esc_html( mysql2date( 'Y.m.d', $mine->created_at ) . '에 지원했습니다. 상태: ' . self::status_label( $mine->status ) ) . '</div>';
+		if ( $mine ) {
+			$out  = '<div class="utlc-apply utlc-apply--done" id="utlc-apply">';
+			$out .= '<div class="utlc-alert utlc-alert--success">' . esc_html( mysql2date( 'Y.m.d', get_date_from_gmt( $mine->created_at ) ) . '에 비공개로 ' . $verb . '했습니다. 상태: ' . self::status_label( $mine->status ) ) . '</div>';
+			if ( in_array( $mine->status, array( 'received', 'reviewing' ), true ) ) {
+				$out .= self::withdraw_form( (int) $mine->id, get_permalink( $post_id ) );
+			}
+			return $out . '</div>';
 		}
 		$me    = wp_get_current_user();
 		$field = function ( $name, $label, $type, $val = '', $ph = '', $req = true ) {
@@ -239,25 +279,34 @@ class UTLC_Recruit {
 			}
 			return '<div class="utlc-field"><label for="' . esc_attr( $id ) . '">' . esc_html( $label ) . '</label><input class="utlc-input" type="' . esc_attr( $type ) . '" id="' . esc_attr( $id ) . '" name="' . esc_attr( $name ) . '" value="' . esc_attr( $val ) . '" placeholder="' . esc_attr( $ph ) . '" maxlength="200"' . $r . '></div>';
 		};
+		$out  = '<details class="utlc-apply" id="utlc-apply">';
+		$out .= '<summary class="utlc-btn utlc-btn--primary utlc-apply__toggle">🙋 이 글에 ' . esc_html( $verb ) . '하기</summary>';
 		$out .= '<form class="utlc-apply-form" method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '">';
-		if ( $post_id ) {
-			$out .= '<h3 class="utlc-apply-form__title">지원하기</h3>';
-		}
-		$out .= '<input type="hidden" name="action" value="utlc_apply"><input type="hidden" name="post_id" value="' . (int) $post_id . '">';
-		$out .= wp_nonce_field( 'utlc_apply_' . (int) $post_id, 'utlc_apply_nonce', true, false );
+		$out .= $lock;
+		$out .= '<input type="hidden" name="action" value="utlc_apply"><input type="hidden" name="post_id" value="' . $post_id . '">';
+		$out .= wp_nonce_field( 'utlc_apply_' . $post_id, 'utlc_apply_nonce', true, false );
 		$out .= '<div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="utlc_hp" value="" tabindex="-1" autocomplete="off"></div>';
 		$out .= '<div class="utlc-grid utlc-grid--2">';
 		$out .= $field( 'name', '이름', 'text', $me->display_name );
 		$out .= $field( 'contact', '연락처 (이메일 또는 전화)', 'text', $me->user_email );
 		$out .= '</div>';
-		$out .= $field( 'portfolio', '포트폴리오 링크', 'url', '', 'https:// (아트스테이션, 유튜브, 노션 등)', false );
-		if ( ! $post_id ) {
-			$out .= $field( 'field', '참여하고 싶은 분야', 'text', '', '예: 시네마틱 라이팅, 레벨 디자인, AI 영상', true );
+		if ( $project ) {
+			$out .= $field( 'field', '맡고 싶은 역할', 'text', '', '예: 라이팅, 레벨 디자인, 애니메이션, AI 영상', true );
 		}
-		$out .= $field( 'message', $post_id ? '지원 동기 · 자기소개' : '경력 · 사용 툴 · 참여 가능 시간', 'textarea', '', '', true );
-		$out .= '<label class="utlc-check"><input type="checkbox" name="agree" value="1" required> 지원서 내용(이름·연락처·포트폴리오)을 모집자에게 제공하는 데 동의합니다.</label>';
-		$out .= '<div><button type="submit" class="utlc-btn utlc-btn--primary">' . esc_html( $post_id ? '지원서 보내기' : '신청서 보내기' ) . '</button></div>';
-		$out .= '</form>';
+		$out .= $field( 'portfolio', '포트폴리오 링크', 'url', '', 'https:// (아트스테이션, 유튜브, 노션 등)', false );
+		$out .= $field( 'message', $project ? '경력 · 사용 툴 · 참여 가능 기간' : '지원 동기 · 자기소개', 'textarea', '', '', true );
+		$out .= '<label class="utlc-check"><input type="checkbox" name="agree" value="1" required> 이름·연락처·포트폴리오를 이 글의 글쓴이와 운영진에게만 제공하는 데 동의합니다.</label>';
+		$out .= '<div><button type="submit" class="utlc-btn utlc-btn--primary">비공개로 ' . esc_html( $verb ) . '서 보내기</button></div>';
+		$out .= '</form></details>';
+		$out .= '<script>(function(){var d=document.getElementById("utlc-apply");if(!d)return;function o(){if(location.hash==="#utlc-apply"){d.open=true;}}o();window.addEventListener("hashchange",o);document.querySelectorAll("[data-utlc-apply-open]").forEach(function(a){a.addEventListener("click",function(){d.open=true;});});})();</script>';
+		return $out;
+	}
+
+	protected static function withdraw_form( $app_id, $back ) {
+		$out  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="utlc-apply__withdraw" onsubmit="return confirm(\'신청을 취소할까요? 보낸 내용은 삭제됩니다.\');">';
+		$out .= '<input type="hidden" name="action" value="utlc_application_withdraw"><input type="hidden" name="application_id" value="' . (int) $app_id . '"><input type="hidden" name="back" value="' . esc_url( $back ) . '">';
+		$out .= wp_nonce_field( 'utlc_app_withdraw_' . (int) $app_id, 'utlc_app_nonce', true, false );
+		$out .= '<button type="submit" class="utlc-btn utlc-btn--sm">신청 취소</button></form>';
 		return $out;
 	}
 
@@ -330,6 +379,9 @@ class UTLC_Recruit {
 			self::back_with( $back, '요청을 처리할 수 없습니다.', 'error' );
 		}
 		$owner = 0;
+		if ( ! $post_id ) {
+			self::back_with( home_url( '/r/projects/' ), '실무 프로젝트 글마다 있는 신청 버튼으로 신청해 주세요.', 'info' );
+		}
 		if ( $post_id ) {
 			$post = get_post( $post_id );
 			if ( ! $post || 'publish' !== $post->post_status || ! self::is_recruit_post( $post ) ) {
@@ -337,6 +389,9 @@ class UTLC_Recruit {
 			}
 			if ( self::is_closed( $post_id ) ) {
 				self::back_with( $back, '모집이 마감되었습니다.', 'error' );
+			}
+			if ( '' !== self::meta( $post_id, 'source' ) ) {
+				self::back_with( $back, '다른 사이트에서 옮겨 온 공고는 원문 페이지에서 지원해 주세요.', 'info' );
 			}
 			$owner = (int) $post->post_author;
 			if ( $owner === $uid ) {
@@ -355,11 +410,11 @@ class UTLC_Recruit {
 		$portfolio = isset( $p['portfolio'] ) ? esc_url_raw( $p['portfolio'], array( 'http', 'https' ) ) : '';
 		$field     = isset( $p['field'] ) ? sanitize_text_field( $p['field'] ) : '';
 		$message   = isset( $p['message'] ) ? sanitize_textarea_field( $p['message'] ) : '';
-		if ( '' === $name || '' === $contact || '' === trim( $message ) || empty( $p['agree'] ) || ( ! $post_id && '' === $field ) ) {
+		if ( '' === $name || '' === $contact || '' === trim( $message ) || empty( $p['agree'] ) || ( self::is_project_post( $post_id ) && '' === $field ) ) {
 			self::back_with( $back, '필수 항목을 모두 입력하고 동의에 체크해 주세요.', 'error' );
 		}
 		if ( $field ) {
-			$message = '[참여 분야] ' . $field . "\n\n" . $message;
+			$message = '[맡고 싶은 역할] ' . $field . "\n\n" . $message;
 		}
 		global $wpdb;
 		$ok = $wpdb->insert(
@@ -381,7 +436,7 @@ class UTLC_Recruit {
 			self::back_with( $back, '지원서를 저장하지 못했습니다. 잠시 후 다시 시도해 주세요.', 'error' );
 		}
 		self::notify( $post_id, $owner, $name, $contact, $portfolio, $message );
-		self::back_with( $back, $post_id ? '지원서를 보냈습니다. 내 프로필 → 지원 현황에서 확인할 수 있어요.' : '실무 참여 신청을 보냈습니다. 검토 후 연락드릴게요.', 'success' );
+		self::back_with( $back . '#utlc-apply', '비공개로 ' . self::verb( $post_id ) . '했습니다. 글쓴이와 운영진만 볼 수 있어요. 진행 상태는 내 프로필 → 지원 현황에서 확인하세요.', 'success' );
 	}
 
 	protected static function notify( $post_id, $owner, $name, $contact, $portfolio, $message ) {
@@ -400,9 +455,10 @@ class UTLC_Recruit {
 			return;
 		}
 		$title   = $post_id ? get_the_title( $post_id ) : '실무 참여 신청';
-		$subject = '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] 새 지원서: ' . wp_specialchars_decode( $title, ENT_QUOTES );
+		$subject = '[' . wp_specialchars_decode( get_bloginfo( 'name' ), ENT_QUOTES ) . '] 새 비공개 ' . ( $post_id ? self::verb( $post_id ) : '신청' ) . ': ' . wp_specialchars_decode( $title, ENT_QUOTES );
 		$body    = "이름: {$name}\n연락처: {$contact}\n포트폴리오: " . ( $portfolio ? $portfolio : '-' ) . "\n\n{$message}\n\n";
 		$body   .= $post_id ? '모집 글: ' . get_permalink( $post_id ) . "\n" : '';
+		$body   .= '이 신청서는 비공개입니다. 사이트에서는 글쓴이와 운영진만 볼 수 있습니다.' . "\n";
 		wp_mail( $to, $subject, $body );
 	}
 
@@ -427,19 +483,44 @@ class UTLC_Recruit {
 		self::back_with( add_query_arg( 'tab', 'applications', utlc_user_url( $uid ) ), '지원 상태를 바꿨습니다.', 'success' );
 	}
 
+	/** Applicant withdraws (deletes) their own application while it is still open. */
+	public static function handle_withdraw() {
+		$id = isset( $_POST['application_id'] ) ? absint( $_POST['application_id'] ) : 0;
+		if ( ! isset( $_POST['utlc_app_nonce'] ) || ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['utlc_app_nonce'] ) ), 'utlc_app_withdraw_' . $id ) ) {
+			wp_die( esc_html( '보안 토큰이 만료되었습니다.' ), '', array( 'response' => 403 ) );
+		}
+		global $wpdb;
+		$t   = self::table();
+		$row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$t} WHERE id = %d", $id ) );
+		$uid = get_current_user_id();
+		if ( ! $row || ! $uid || (int) $row->applicant_id !== $uid ) {
+			wp_die( esc_html( '권한이 없습니다.' ), '', array( 'response' => 403 ) );
+		}
+		$back = isset( $_POST['back'] ) ? wp_validate_redirect( esc_url_raw( wp_unslash( $_POST['back'] ) ), '' ) : '';
+		if ( '' === $back ) {
+			$back = add_query_arg( 'tab', 'applications', utlc_user_url( $uid ) );
+		}
+		if ( ! in_array( $row->status, array( 'received', 'reviewing' ), true ) ) {
+			self::back_with( $back, '이미 결과가 나온 신청은 취소할 수 없습니다.', 'error' );
+		}
+		$wpdb->delete( $t, array( 'id' => $id ), array( '%d' ) );
+		self::back_with( $back, '신청을 취소했습니다.', 'success' );
+	}
+
 	/* ---------------- profile tab ---------------- */
 
 	public static function render_profile_tab( $user ) {
 		$uid = (int) $user->ID;
 		ob_start();
 		$received = self::for_owner( $uid );
-		echo '<h2 class="utlc-section-title">받은 지원서 <span class="utlc-muted">(' . (int) count( $received ) . ')</span></h2>';
+		echo '<p class="utlc-apply__lock">🔒 아래 신청서는 비공개입니다. 나(글쓴이)와 운영진만 볼 수 있어요.</p>';
+		echo '<h2 class="utlc-section-title">받은 신청서 <span class="utlc-muted">(' . (int) count( $received ) . ')</span></h2>';
 		if ( ! $received ) {
-			echo '<p class="utlc-muted">아직 받은 지원서가 없습니다. 채용·실무참여 게시판에 모집 글을 올려 보세요.</p>';
+			echo '<p class="utlc-muted">아직 받은 신청서가 없습니다. 구인공고·실무 프로젝트 게시판에 모집 글을 올려 보세요.</p>';
 		} else {
 			echo '<div class="utlc-app-list">';
 			foreach ( $received as $a ) {
-				$title = $a->post_id ? get_the_title( (int) $a->post_id ) : '실무 참여 신청 (/apply/)';
+				$title = $a->post_id ? get_the_title( (int) $a->post_id ) : '예전 공통 실무 참여 신청';
 				echo '<div class="utlc-app-item">';
 				echo '<div class="utlc-app-item__head"><strong>' . esc_html( $a->name ) . '</strong> <span class="utlc-badge">' . esc_html( self::status_label( $a->status ) ) . '</span> <span class="utlc-muted">· ' . esc_html( mysql2date( 'Y.m.d H:i', get_date_from_gmt( $a->created_at ) ) ) . '</span></div>';
 				echo '<div class="utlc-muted">';
@@ -469,14 +550,15 @@ class UTLC_Recruit {
 		}
 
 		$mine = self::for_applicant( $uid );
-		echo '<h2 class="utlc-section-title">내가 보낸 지원서 <span class="utlc-muted">(' . (int) count( $mine ) . ')</span></h2>';
+		echo '<h2 class="utlc-section-title">내가 보낸 신청 <span class="utlc-muted">(' . (int) count( $mine ) . ')</span></h2>';
 		if ( ! $mine ) {
-			echo '<p class="utlc-muted">아직 지원한 공고가 없습니다. <a href="' . esc_url( home_url( '/r/jobs/' ) ) . '">채용 공고</a> · <a href="' . esc_url( home_url( '/r/projects/' ) ) . '">실무 참여</a> · <a href="' . esc_url( home_url( '/apply/' ) ) . '">실무 참여 신청</a></p>';
+			echo '<p class="utlc-muted">아직 신청한 글이 없습니다. <a href="' . esc_url( home_url( '/r/jobs/' ) ) . '">구인공고</a> · <a href="' . esc_url( home_url( '/r/projects/' ) ) . '">실무 프로젝트 참여</a> 글에서 신청할 수 있어요.</p>';
 		} else {
-			echo '<table class="utlc-table"><thead><tr><th>모집 글</th><th>지원일</th><th>상태</th></tr></thead><tbody>';
+			echo '<table class="utlc-table"><thead><tr><th>모집 글</th><th>신청일</th><th>상태</th><th></th></tr></thead><tbody>';
 			foreach ( $mine as $a ) {
 				$title = $a->post_id ? '<a href="' . esc_url( get_permalink( (int) $a->post_id ) ) . '">' . esc_html( get_the_title( (int) $a->post_id ) ) . '</a>' : esc_html( '실무 참여 신청' );
-				echo '<tr><td>' . $title . '</td><td>' . esc_html( mysql2date( 'Y.m.d', $a->created_at ) ) . '</td><td>' . esc_html( self::status_label( $a->status ) ) . '</td></tr>'; // phpcs:ignore -- $title escaped above
+				$wd    = in_array( $a->status, array( 'received', 'reviewing' ), true ) ? self::withdraw_form( (int) $a->id, add_query_arg( 'tab', 'applications', utlc_user_url( $uid ) ) ) : '';
+				echo '<tr><td>' . $title . '</td><td>' . esc_html( mysql2date( 'Y.m.d', get_date_from_gmt( $a->created_at ) ) ) . '</td><td>' . esc_html( self::status_label( $a->status ) ) . '</td><td>' . $wd . '</td></tr>'; // phpcs:ignore -- escaped above
 			}
 			echo '</tbody></table>';
 		}

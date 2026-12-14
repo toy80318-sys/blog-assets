@@ -21,7 +21,9 @@ $is_home = 'home' === $view['route'];
 		?>
 		<a class="utlc-nav__item<?php echo $cur_id === (int) $utlc_b->term_id ? ' is-active' : ''; ?>" href="<?php echo esc_url( utlc_board_url( $utlc_b ) ); ?>"><span class="utlc-nav__icon"><?php echo esc_html( $utlc_q[0] ); ?></span><?php echo esc_html( $utlc_b->name ); ?></a>
 	<?php endforeach; ?>
-	<a class="utlc-nav__item<?php echo 'apply' === $view['route'] ? ' is-active' : ''; ?>" href="<?php echo esc_url( home_url( '/apply/' ) ); ?>"><span class="utlc-nav__icon">🙋</span>실무 참여 신청</a>
+	<?php if ( is_user_logged_in() && function_exists( 'utlc_user_url' ) ) : ?>
+		<a class="utlc-nav__item<?php echo ( 'profile' === $view['route'] && 'applications' === $view['tab'] ) ? ' is-active' : ''; ?>" href="<?php echo esc_url( add_query_arg( 'tab', 'applications', utlc_user_url( get_current_user_id() ) ) ); ?>"><span class="utlc-nav__icon">🔒</span>내 신청 현황</a>
+	<?php endif; ?>
 
 	<?php if ( $boards ) : ?>
 		<div class="utlc-nav__heading">게시판</div>

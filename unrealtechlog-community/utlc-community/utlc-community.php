@@ -15,7 +15,7 @@ if ( ! defined( 'ABSPATH' ) ) {
 	exit;
 }
 
-define( 'UTLC_VERSION', '1.3.0' );
+define( 'UTLC_VERSION', '1.3.1' );
 define( 'UTLC_DB_VERSION', '4' );
 define( 'UTLC_FILE', __FILE__ );
 define( 'UTLC_DIR', plugin_dir_path( __FILE__ ) );
