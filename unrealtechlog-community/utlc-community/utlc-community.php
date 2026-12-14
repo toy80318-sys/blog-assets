@@ -41,6 +41,7 @@ function utlc_load_files() {
 	);
 	if ( is_admin() ) {
 		$files[] = 'includes/admin/class-utlc-admin.php';
+		$files[] = 'includes/admin/class-utlc-admin-recruit.php';
 	}
 	foreach ( $files as $file ) {
 		$path = UTLC_DIR . $file;
@@ -85,6 +86,7 @@ function utlc_boot() {
 		'UTLC_Levels',
 		'UTLC_Recruit',
 		'UTLC_Admin',
+		'UTLC_Admin_Recruit',
 	);
 	foreach ( $classes as $class ) {
 		if ( class_exists( $class ) && method_exists( $class, 'init' ) ) {
